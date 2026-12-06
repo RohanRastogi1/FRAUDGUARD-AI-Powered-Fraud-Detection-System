@@ -1,6 +1,7 @@
 # FraudGuard — AI-Powered Fraud Detection System
 
-> **🌐 Live Application URL**: [https://fraudguard.rohanrastogi.in](https://fraudguard.rohanrastogi.in) &bull; **🧪 Isolated Demo Sandbox**: [https://demo.fraudguard.rohanrastogi.in](https://demo.fraudguard.rohanrastogi.in)  
+> **🌐 Live Application URL**: [https://fraudguard.rohanrastogi.in](https://fraudguard.rohanrastogi.in)  
+> **🧪 Isolated Demo Sandbox**: [https://demo.fraudguard.rohanrastogi.in](https://demo.fraudguard.rohanrastogi.in)  
 > **📦 Official GitHub Repository**: [https://github.com/RohanRastogi1/FRAUDGUARD-AI-Powered-Fraud-Detection-System](https://github.com/RohanRastogi1/FRAUDGUARD-AI-Powered-Fraud-Detection-System)  
 > **📘 Complete User Guide**: [docs/USER_GUIDE.md](docs/USER_GUIDE.md) &bull; **💾 Database Architecture**: [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) &bull; **🎓 Viva Summary**: [docs/IMPLEMENTATION_SUMMARY.md](docs/IMPLEMENTATION_SUMMARY.md)
 
