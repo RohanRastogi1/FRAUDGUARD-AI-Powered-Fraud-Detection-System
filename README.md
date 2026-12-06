@@ -1,14 +1,15 @@
 # FraudGuard — AI-Powered Fraud Detection System
 
-> **🌐 Live Application URL**: [https://fraudguard.rohanrastogi.in](https://fraudguard.rohanrastogi.in)  
+> **🌐 Live Application URL**: [https://fraudguard.rohanrastogi.in](https://fraudguard.rohanrastogi.in) &bull; **🧪 Isolated Demo Sandbox**: [https://demo.fraudguard.rohanrastogi.in](https://demo.fraudguard.rohanrastogi.in)  
 > **📦 Official GitHub Repository**: [https://github.com/RohanRastogi1/FRAUDGUARD-AI-Powered-Fraud-Detection-System](https://github.com/RohanRastogi1/FRAUDGUARD-AI-Powered-Fraud-Detection-System)  
 > **📘 Complete User Guide**: [docs/USER_GUIDE.md](docs/USER_GUIDE.md) &bull; **💾 Database Architecture**: [docs/DATABASE_DESIGN.md](docs/DATABASE_DESIGN.md) &bull; **🎓 Viva Summary**: [docs/IMPLEMENTATION_SUMMARY.md](docs/IMPLEMENTATION_SUMMARY.md)
 
 ---
 
 [![Production URL](https://img.shields.io/badge/Live%20Application-fraudguard.rohanrastogi.in-ea580c?style=for-the-badge&logo=google-chrome&logoColor=white)](https://fraudguard.rohanrastogi.in)
+[![Demo Sandbox](https://img.shields.io/badge/Demo%20Sandbox-demo.fraudguard.rohanrastogi.in-38bdf8?style=for-the-badge&logo=google-chrome&logoColor=black)](https://demo.fraudguard.rohanrastogi.in)
 [![GitHub Repo](https://img.shields.io/badge/GitHub-Repository-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/RohanRastogi1/FRAUDGUARD-AI-Powered-Fraud-Detection-System)
-[![Java 25](https://img.shields.io/badge/Java-25%20LTS-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://adoptium.net/)
+[![Java 21](https://img.shields.io/badge/Java-21%20LTS-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)](https://adoptium.net/)
 [![Jakarta Servlet](https://img.shields.io/badge/Servlet-Jakarta%206.0-C0262D?style=for-the-badge&logo=eclipse-ide&logoColor=white)](https://jakarta.ee/)
 [![Apache Tomcat](https://img.shields.io/badge/Tomcat-10.1%2B-F8DC75?style=for-the-badge&logo=apache-tomcat&logoColor=black)](https://tomcat.apache.org/)
 [![MySQL 8.0](https://img.shields.io/badge/Database-MySQL%208.0%2B-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com/)
@@ -28,6 +29,25 @@ Designed to process digital transactions with sub-10ms latency, FraudGuard execu
 - **🔐 Multi-Role RBAC**: Tailored experiences for Customers, Fraud Analysts, and System Administrators.
 - **💎 Enterprise Financial Interface**: Custom Vanilla CSS design system featuring WCAG high-contrast Light Mode, Obsidian Dark Mode, glowing border accents, and fully responsive mobile drawer navigation.
 - **🎓 Viva & Academic Excellence**: Purpose-built to demonstrate Core Java OOP, multithreading (`ExecutorService`), thread-safe collections, JDBC connection pooling, and Servlet lifecycles.
+
+---
+
+## ✨ What's New — Security, Concurrency & Performance Upgrades (v2.0)
+
+1. **PBKDF2-HMAC-SHA256 Password Hashing (`SecurityUtil.java`)**
+   - Upgraded from single-round salted SHA-256 to `PBKDF2WithHmacSHA256` (`120,000` iterations, `256`-bit key, `16`-byte `SecureRandom` salt) with constant-time verification (`MessageDigest.isEqual`) and strict salt validation.
+2. **Concurrency-Safe Atomic Transfers (`TransactionDAOImpl.java`, `UserDAOImpl.java`, `TransactionServiceImpl.java`)**
+   - Hardened `executeAtomicTransfer()` with deterministic-order `SELECT ... FOR UPDATE` row locks, conditional atomic debits (`WHERE id = ? AND balance >= ?`), atomic recipient credits (`balance = balance + ?`), and authoritative DB user reloads—preventing double-spending and balance overwrites under concurrent requests.
+3. **Synchronizer-Token CSRF Protection (`CsrfUtil.java`, `AuthenticationFilter.java`, Servlets & JSPs)**
+   - Enforced 256-bit per-session `_csrf` tokens rotated on login and validated in constant time on all state-changing `POST` requests (`/login`, `/logout`, `/transaction/new`, `/admin/alert-action`, `/admin/user-action`).
+4. **Fail-Closed Production Database Safety (`DatabaseConnection.java`, `AppConfig.java`)**
+   - Removed silent MySQL-to-H2 switching in production. Primary database outages now fail safely by throwing `DatabaseException` instead of writing financial records to temporary in-memory storage.
+5. **Isolated Switchable Demo Sandbox (`demo.fraudguard.rohanrastogi.in`)**
+   - Removed predictable demo passwords from production builds and UI. Added an isolated Demo Mode toggle that routes users to a completely separate sandbox instance (`APP_ENV=demo`, `DEMO_MODE=true`) backed by its own in-memory H2 sandbox with ephemeral per-boot credentials.
+6. **Hardened Sessions, Cookies & Logout (`web.xml`, `META-INF/context.xml`, `AppContextListener.java`, `LogoutServlet.java`)**
+   - Configured `HttpOnly`, `Secure`, and `SameSite=Lax` cookies, cookie-only session tracking, 30-minute idle and 8-hour absolute session timeouts, `Cache-Control: no-store` headers on authenticated routes, security event logging, and CSRF-protected `POST`-only logout that explicitly expires `JSESSIONID`.
+7. **High-Refresh-Rate & Mobile UI Polish (`index.jsp`, `header.jsp`, `footer.jsp`, `style.css`)**
+   - Normalized particle canvas physics with delta-time (`dt`) and batched draw calls to run smoothly at native **60Hz / 90Hz / 120Hz / 144Hz / 240Hz** refresh rates; coalesced high-polling pointer/scroll handlers in `requestAnimationFrame`; removed expensive mobile blur bottlenecks; refined mobile hero buttons/icons; and added an interactive **What's New (v2.0)** pop-up modal (`#whatsNewModal`).
 
 ---
 
@@ -183,7 +203,7 @@ FraudGuard enforces server-side RBAC across Customer, Fraud Analyst, and Adminis
 ## 7. Quick Start & Local Installation
 
 ### 7.1 Prerequisites
-- **Java**: OpenJDK 21 LTS or 25 LTS
+- **Java**: OpenJDK 21 LTS (or newer)
 - **Build Tool**: Apache Maven 3.9+
 - **Application Server**: Apache Tomcat 10.1+ (Jakarta Servlet 6.0 compatible)
 - **Database**: MySQL 8.0+
@@ -191,15 +211,31 @@ FraudGuard enforces server-side RBAC across Customer, Fraud Analyst, and Adminis
 ### 7.2 Automated Windows Quickstart
 If running on Windows, FraudGuard includes ready-to-run automation scripts:
 ```cmd
-:: Start Tomcat & launch FraudGuard
+:: Start main Tomcat server on port 8080 (fail-closed production defaults)
 start.bat
 
-:: Stop Tomcat server
+:: Stop main Tomcat server (port 8080)
 stop.bat
 
-:: Restart Tomcat and reload webapp
+:: Restart main Tomcat server and reload webapp
 restart.bat
+
+:: Start isolated Demo Sandbox on port 8081 (in-memory H2, never touches MySQL)
+start-demo.bat
+
+:: Stop isolated Demo Sandbox (port 8081)
+stop-demo.bat
 ```
+
+### 7.2b Environment Configuration (Production vs. Isolated Demo)
+| Variable | Production Default | Isolated Demo Mode | Purpose |
+|---|---|---|---|
+| `APP_ENV` | `production` | `demo` | Controls fail-closed production invariants |
+| `DB_ALLOW_FALLBACK` | `false` | `true` | Permits H2 fallback only outside production |
+| `DEMO_MODE` | `false` | `true` | Activates isolated H2 sandbox & ephemeral demo accounts |
+| `SECURE_COOKIES` | `true` | `true` (HTTPS) / `false` (local HTTP) | Controls `Secure` flag on `JSESSIONID` (always `true` in production) |
+| `DEMO_SITE_URL` | `https://demo.fraudguard.rohanrastogi.in` | — | Target URL for the **Demo Mode** switch button |
+| `MAIN_SITE_URL` | — | `https://fraudguard.rohanrastogi.in` | Return URL from the **Demo Sandbox** banner |
 
 ### 7.3 Manual Database Setup
 1. Launch MySQL CLI:
@@ -220,7 +256,7 @@ restart.bat
    ```
 
 ### 7.4 Maven Build & Packaging
-Compile, run all 36 test suites, and generate the deployable WAR:
+Compile, run all 47 tests across 7 suites, and generate the deployable WAR:
 ```bash
 mvn clean package
 ```
@@ -240,7 +276,7 @@ http://localhost:8080/fraudguard/
 
 ## 8. Automated Test Suite
 
-FraudGuard includes automated unit and integration tests executing with zero external dependencies (powered by in-memory H2 in MySQL mode):
+FraudGuard includes **47 automated unit and integration tests across 7 suites** executing with zero external dependencies (powered by in-memory H2 in MySQL mode):
 
 ```bash
 mvn clean test
@@ -250,10 +286,11 @@ mvn clean test
 |---|---|---|
 | **`ModelTest`** | Domain Models & OOP | Encapsulation, risk level boundaries, RBAC role methods, invariant checks |
 | **`FraudDetectionEngineTest`** | Detection Core | Evaluation of all 7 rules, multithreaded `ExecutorService` safety, scoring accuracy |
-| **`SecurityUtilTest`** | Cryptography | PBKDF2-HMAC-SHA256 password hashing, CSRF token generation, XSS HTML sanitization |
-| **`JdbcDaoTest`** | Persistence & ACID | CRUD persistence, PreparedStatement safety, atomic balance rollback on failure |
+| **`SecurityUtilTest`** | Cryptography | `PBKDF2WithHmacSHA256` hashing (120k iterations), CSRF tokens, constant-time compare, XSS sanitization |
+| **`JdbcDaoTest`** | Persistence & ACID | CRUD, `SELECT ... FOR UPDATE` row locking, multi-threaded concurrency safety, atomic rollback |
 | **`ServiceLayerTest`** | Business Orchestration | Authentication isolation, transaction authorization, rule integration |
 | **`FullPipelineIntegrationTest`** | End-to-End | Registration &rarr; Send Funds &rarr; Heuristic Scoring &rarr; Alert Triage |
+| **`SecurityHardeningTest`** | Web & Config Hardening | Fail-closed DB behavior, isolated demo sandbox, CSRF filter rejection, session timeout, `POST`-only logout |
 
 ---
 
@@ -273,22 +310,36 @@ FRAUDGUARD — AI-Powered Fraud Detection System/
 │   │   ├── java/com/fraudguard/
 │   │   │   ├── dao/                   # JDBC Data Access Objects & Interfaces
 │   │   │   ├── exception/             # Custom exception hierarchy
-│   │   │   ├── filter/                # Authentication & RBAC Filters
+│   │   │   ├── filter/                # Authentication, CSRF, & RBAC Filters
 │   │   │   ├── fraud/                 # Engine, Rule Strategy, & Risk Calculator
 │   │   │   ├── model/                 # Domain Entities & Enums
 │   │   │   ├── service/               # Business Service Layer
 │   │   │   ├── servlet/               # Jakarta Servlets (Controllers)
-│   │   │   └── util/                  # Connection pooling, security & hashing
+│   │   │   └── util/                  # AppConfig, CsrfUtil, AppContextListener, DB & PBKDF2 Security
 │   │   ├── resources/
 │   │   │   ├── db.properties.example  # Production database template
 │   │   │   └── db.properties          # Local database credentials (gitignored)
 │   │   └── webapp/
 │   │       ├── css/style.css          # Enterprise Vanilla CSS design system
-│   │       ├── WEB-INF/web.xml        # Servlet 6.0 deployment descriptor
+│   │       ├── META-INF/context.xml   # SameSite=Lax cookie processor configuration
+│   │       ├── WEB-INF/web.xml        # Servlet 6.0 deployment & session descriptor
 │   │       └── views/                 # JSP views (Dashboard, Alerts, History, etc.)
+│   └── test/java/com/fraudguard/
+│       ├── dao/                       # JdbcDaoTest (row locking, concurrency & rollback)
+│       ├── fraud/                     # FraudDetectionEngineTest (7 parallel rules)
+│       ├── integration/               # FullPipelineIntegrationTest (end-to-end flow)
+│       ├── model/                     # ModelTest (OOP invariants & RBAC)
+│       ├── security/                  # SecurityHardeningTest (CSRF, session & fail-closed DB)
+│       ├── service/                   # ServiceLayerTest (auth & transfer orchestration)
+│       └── util/                      # SecurityUtilTest (PBKDF2, CSRF & XSS sanitization)
+├── Dockerfile                         # Multi-stage Maven + Tomcat 10.1 container build
+├── render.yaml                        # Render cloud deployment configuration
 ├── pom.xml                            # Maven dependencies & build configuration
-├── start.bat                          # One-click Windows deployment script
-├── stop.bat                           # Tomcat shutdown script
+├── fraudguard.bat                     # Interactive Windows CLI manager
+├── start.bat                          # One-click Windows main server script (8080)
+├── stop.bat                           # Main Tomcat shutdown script (8080)
+├── start-demo.bat                     # Isolated Windows Demo Sandbox script (8081)
+├── stop-demo.bat                      # Demo Sandbox shutdown script (8081)
 ├── restart.bat                        # Fast recompile & redeploy script
 └── README.md                          # Executive project documentation
 ```
