@@ -1,10 +1,20 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="com.fraudguard.util.AppConfig" %>
+<%@ page import="com.fraudguard.util.CsrfUtil" %>
+<%@ page import="com.fraudguard.util.DatabaseConnection" %>
+<%@ page import="com.fraudguard.util.SecurityUtil" %>
+<%@ page import="java.util.Map" %>
 <%
     request.setAttribute("pageTitle", "Secure Authentication");
     String cp = request.getContextPath();
     String errorMsg = (String) request.getAttribute("errorMessage");
     String enteredUser = (String) request.getAttribute("enteredUsername");
     String paramError = request.getParameter("error");
+    String loggedOut = request.getParameter("loggedOut");
+    boolean isDemoInstance = AppConfig.isDemoMode();
+    Map<String, String> demoCreds = isDemoInstance ? DatabaseConnection.getDemoCredentials() : java.util.Collections.emptyMap();
+    String demoSiteUrl = SecurityUtil.sanitize(AppConfig.getDemoSiteUrl());
+    String mainSiteUrl = SecurityUtil.sanitize(AppConfig.getMainSiteUrl());
 %>
 <jsp:include page="/views/common/header.jsp" />
 
@@ -345,6 +355,7 @@
     <div class="auth-glow-backdrop"></div>
     <div class="auth-border-glow"></div>
     <form class="form" action="<%= cp %>/login" method="post" id="login-form">
+        <%= CsrfUtil.hiddenInput(request) %>
         <div class="auth-header" style="text-align: center; margin-bottom: 1.25rem;">
             <div class="auth-brand-icon">
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -365,7 +376,15 @@
                     <line x1="12" y1="8" x2="12" y2="12"></line>
                     <line x1="12" y1="16" x2="12.01" y2="16"></line>
                 </svg>
-                <span><%= errorMsg %></span>
+                <span><%= SecurityUtil.sanitize(errorMsg) %></span>
+            </div>
+        <% } else if ("session_expired".equals(paramError)) { %>
+            <div class="alert-box alert-warning" style="margin-bottom: 0.5rem;">
+                <span>Your session has expired. Please sign in again to continue.</span>
+            </div>
+        <% } else if ("true".equals(loggedOut)) { %>
+            <div class="alert-box alert-success" style="margin-bottom: 0.5rem;">
+                <span>You have been signed out securely.</span>
             </div>
         <% } else if ("auth_required".equals(paramError)) { %>
             <div class="alert-box alert-warning" style="margin-bottom: 0.5rem;">
@@ -383,7 +402,7 @@
         </div>
         <div class="inputForm" id="wrap-username">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" viewBox="0 0 32 32" height="20"><g data-name="Layer 3" id="Layer_3"><path d="m30.853 13.87a15 15 0 0 0 -29.729 4.082 15.1 15.1 0 0 0 12.876 12.918 15.6 15.6 0 0 0 2.016.13 14.85 14.85 0 0 0 7.715-2.145 1 1 0 1 0 -1.031-1.711 13.007 13.007 0 1 1 5.458-6.529 2.149 2.149 0 0 1 -4.158-.759v-10.856a1 1 0 0 0 -2 0v1.726a8 8 0 1 0 .2 10.325 4.135 4.135 0 0 0 7.83.274 15.2 15.2 0 0 0 .823-7.455zm-14.853 8.13a6 6 0 1 1 6-6 6.006 6.006 0 0 1 -6 6z"></path></g></svg>
-            <input placeholder="Enter your Email" class="input" type="text" id="username" name="username" value="<%= enteredUser != null ? enteredUser : "" %>" required autocomplete="username">
+            <input placeholder="Enter your Email" class="input" type="text" id="username" name="username" value="<%= enteredUser != null ? SecurityUtil.sanitize(enteredUser) : "" %>" required autocomplete="username">
         </div>
 
         <div class="flex-column">
@@ -396,29 +415,51 @@
 
         <button class="button-submit type1" type="submit" id="btn-login" aria-label="Sign In"></button>
 
-        <div class="auth-personas-section" style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
-            <div class="auth-personas-title" style="font-size: 0.7rem; text-transform: uppercase; color: var(--text-muted); font-weight: 700; letter-spacing: 0.08em; margin-bottom: 0.65rem; text-align: center;">
-                Quick Demo Persona Fill
+        <% if (isDemoInstance && !demoCreds.isEmpty()) { %>
+            <div class="auth-personas-section" style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+                <div class="auth-personas-title" style="font-size: 0.7rem; text-transform: uppercase; color: #f59e0b; font-weight: 700; letter-spacing: 0.08em; margin-bottom: 0.65rem; text-align: center;">
+                    Demo Sandbox Quick Fill (Isolated Instance)
+                </div>
+                <div class="auth-personas-grid">
+                    <% if (demoCreds.containsKey("superadmin")) { %>
+                        <button type="button" class="demo-pill" data-user="superadmin" data-pass="<%= SecurityUtil.sanitize(demoCreds.get("superadmin")) %>" onclick="fillCredsFromBtn(this)">
+                            <span style="width:6px;height:6px;border-radius:50%;background:var(--accent-rose);box-shadow:0 0 8px var(--accent-rose);"></span>
+                            SuperAdmin
+                        </button>
+                    <% } %>
+                    <% if (demoCreds.containsKey("admin")) { %>
+                        <button type="button" class="demo-pill" data-user="admin" data-pass="<%= SecurityUtil.sanitize(demoCreds.get("admin")) %>" onclick="fillCredsFromBtn(this)">
+                            <span style="width:6px;height:6px;border-radius:50%;background:var(--accent-amber);box-shadow:0 0 8px var(--accent-amber);"></span>
+                            Admin
+                        </button>
+                    <% } %>
+                    <% if (demoCreds.containsKey("analyst")) { %>
+                        <button type="button" class="demo-pill" data-user="analyst" data-pass="<%= SecurityUtil.sanitize(demoCreds.get("analyst")) %>" onclick="fillCredsFromBtn(this)">
+                            <span style="width:6px;height:6px;border-radius:50%;background:var(--accent-sky);box-shadow:0 0 8px var(--accent-sky);"></span>
+                            Analyst
+                        </button>
+                    <% } %>
+                    <% if (demoCreds.containsKey("john_doe")) { %>
+                        <button type="button" class="demo-pill" data-user="john_doe" data-pass="<%= SecurityUtil.sanitize(demoCreds.get("john_doe")) %>" onclick="fillCredsFromBtn(this)">
+                            <span style="width:6px;height:6px;border-radius:50%;background:var(--primary);box-shadow:0 0 8px var(--primary-glow);"></span>
+                            Customer
+                        </button>
+                    <% } %>
+                </div>
+                <div style="text-align: center; margin-top: 0.8rem;">
+                    <a href="<%= mainSiteUrl %>" style="font-size: 0.74rem; color: var(--text-muted); text-decoration: none;">
+                        &larr; Switch back to Main Application
+                    </a>
+                </div>
             </div>
-            <div class="auth-personas-grid">
-                <button type="button" class="demo-pill" onclick="fillCreds('superadmin', 'Admin@123')">
-                    <span style="width:6px;height:6px;border-radius:50%;background:var(--accent-rose);box-shadow:0 0 8px var(--accent-rose);"></span>
-                    SuperAdmin
-                </button>
-                <button type="button" class="demo-pill" onclick="fillCreds('admin', 'Admin@123')">
-                    <span style="width:6px;height:6px;border-radius:50%;background:var(--accent-amber);box-shadow:0 0 8px var(--accent-amber);"></span>
-                    Admin
-                </button>
-                <button type="button" class="demo-pill" onclick="fillCreds('analyst', 'Analyst@123')">
-                    <span style="width:6px;height:6px;border-radius:50%;background:var(--accent-sky);box-shadow:0 0 8px var(--accent-sky);"></span>
-                    Analyst
-                </button>
-                <button type="button" class="demo-pill" onclick="fillCreds('john_doe', 'Customer@123')">
-                    <span style="width:6px;height:6px;border-radius:50%;background:var(--primary);box-shadow:0 0 8px var(--primary-glow);"></span>
-                    Customer
-                </button>
+        <% } else { %>
+            <div style="margin-top: 1.15rem; padding-top: 0.95rem; border-top: 1px solid var(--border-color); text-align: center;">
+                <a href="<%= demoSiteUrl %>" class="demo-pill" style="display: inline-flex; width: 100%; justify-content: center; text-decoration: none; gap: 0.45rem;">
+                    <span style="width:6px;height:6px;border-radius:50%;background:#38bdf8;box-shadow:0 0 8px #38bdf8;"></span>
+                    <span>Turn On Demo Mode (Isolated Sandbox) &nearr;</span>
+                </a>
             </div>
-        </div>
+        <% } %>
 
         <div class="auth-security-specs" style="margin-top: 1.15rem; display: flex; justify-content: center; align-items: center; gap: 0.85rem; color: var(--text-muted); font-size: 0.72rem;">
             <span>256-Bit TLS</span>
@@ -431,13 +472,14 @@
 </div>
 
 <script>
-    function fillCreds(u, p) {
+    function fillCredsFromBtn(btn) {
+        if (!btn) return;
         var userField = document.getElementById('username');
         var passField = document.getElementById('password');
         var wrapU = document.getElementById('wrap-username');
         var wrapP = document.getElementById('wrap-password');
-        userField.value = u;
-        passField.value = p;
+        userField.value = btn.getAttribute('data-user') || '';
+        passField.value = btn.getAttribute('data-pass') || '';
         if (wrapU) wrapU.style.borderColor = 'var(--primary)';
         if (wrapP) wrapP.style.borderColor = 'var(--primary)';
         setTimeout(function() {

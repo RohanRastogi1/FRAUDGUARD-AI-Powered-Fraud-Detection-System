@@ -77,12 +77,11 @@ if "%choice%"=="6" (
     echo     - Customer Portal:   http://localhost:8080/fraudguard/dashboard
     echo     - Transfer Money:    http://localhost:8080/fraudguard/transaction/new
     echo.
-    echo   Demo User Accounts (Password is case-sensitive):
-    echo     - Super Admin:       superadmin   /  Admin@123
-    echo     - Operations Admin:  admin        /  Admin@123
-    echo     - Security Analyst:  analyst      /  Analyst@123
-    echo     - Customer (INR):    john_doe     /  Customer@123
-    echo     - Customer (INR):    jane_smith   /  Customer@123
+    echo   Demo User Accounts and Security Mode:
+    echo     - Production defaults fail closed: MySQL required, no predictable demo passwords.
+    echo     - User credentials are stored with PBKDF2WithHmacSHA256 hashes in MySQL.
+    echo     - For local non-production testing, configure APP_ENV=development,
+    echo       DB_ALLOW_FALLBACK=true, DEMO_MODE=true, and DEMO_*_PASSWORD env vars.
     echo.
     echo ================================================================
     pause

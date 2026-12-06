@@ -37,21 +37,19 @@ Built using **Jakarta Servlet 6.0**, **Core Java 25**, **JDBC**, **MySQL 8.0**, 
 The authentication screen features:
 - **Glowing Animated Border**: A circulating radiant light beam and warm ambient aura.
 - **Role-Based Access Control (RBAC)**: Sessions automatically route users to their respective operational portals upon login.
-- **One-Click Persona Autofill**: Fast demo pills allow one-click login for academic demonstrations and live evaluations.
+- **Session & CSRF Protection**: Login and all state-changing operations enforce synchronizer CSRF tokens, `HttpOnly`/`Secure`/`SameSite=Lax` session cookies, and explicit idle/absolute session timeouts.
 
 ---
 
-## 3. Pre-Configured Demo Personas
+## 3. Role-Based Access Personas
 
-| Persona | Role | Username | Password | Purpose & Capabilities |
-|---|---|---|---|---|
-| **SuperAdmin** | `ADMIN` | `admin` | `password` | Complete system oversight, executive risk analytics, customer status management (Suspend/Lock/Activate), and audit trail inspection. |
-| **Fraud Analyst** | `ANALYST` | `analyst` | `password` | Security incident triage, rule investigation, and manual alert review (Approve vs Reject flagged funds). |
-| **John Doe** | `CUSTOMER` | `john_doe` | `password` | High-volume primary customer account with standard behavioral history. Initial Balance: **₹2,50,000.00**. |
-| **Jane Smith** | `CUSTOMER` | `jane_smith` | `password` | Moderate-activity customer profile. Initial Balance: **₹1,50,000.00**. |
-| **Bob Taylor** | `CUSTOMER` | `bob_taylor` | `password` | High-risk baseline profile used for rapid drain and velocity burst testing. Initial Balance: **₹50,000.00**. |
+| Persona | Role | Typical Handle | Purpose & Capabilities |
+|---|---|---|---|
+| **Administrator** | `ADMIN` | `admin` | Complete system oversight, executive risk analytics, customer status management (Suspend/Lock/Activate), and audit trail inspection. |
+| **Fraud Analyst** | `ANALYST` | `analyst` | Security incident triage, rule investigation, and manual alert review (Approve vs Reject flagged funds). |
+| **Customer** | `CUSTOMER` | `john_doe` | Outgoing INR transfers, wallet balance view, history ledger, and personal security alerts. |
 
-> *All passwords in demonstration environments are standardized to `password` (hashed via salted SHA-256 in MySQL).*
+> *Predictable demo passwords are disabled in production. Passwords are hashed via `PBKDF2WithHmacSHA256` (120,000 iterations) and provisioned by administrators (or configured via explicit non-production environment variables during local development).*
 
 ---
 

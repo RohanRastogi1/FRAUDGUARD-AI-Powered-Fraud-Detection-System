@@ -1,9 +1,15 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="com.fraudguard.model.User" %>
+<%@ page import="com.fraudguard.util.AppConfig" %>
+<%@ page import="com.fraudguard.util.CsrfUtil" %>
+<%@ page import="com.fraudguard.util.SecurityUtil" %>
 <%
     User navUser = (User) session.getAttribute("currentUser");
     String cp = request.getContextPath();
     String currentUri = request.getRequestURI();
+    boolean isDemoInstance = AppConfig.isDemoMode();
+    String demoSiteUrl = SecurityUtil.sanitize(AppConfig.getDemoSiteUrl());
+    String mainSiteUrl = SecurityUtil.sanitize(AppConfig.getMainSiteUrl());
     String cleanName = "";
     String userInitial = "U";
     if (navUser != null) {
@@ -27,7 +33,7 @@
             document.documentElement.setAttribute('data-theme', savedTheme);
         })();
     </script>
-    <link rel="stylesheet" href="<%= cp %>/css/style.css">
+    <link rel="stylesheet" href="<%= cp %>/css/style.css?v=20261206d">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -148,6 +154,19 @@
                         </span>
                     </button>
 
+                    <!-- Isolated Demo Sandbox Switch -->
+                    <% if (isDemoInstance) { %>
+                        <a href="<%= mainSiteUrl %>" class="nav-demo-switch is-demo" title="Exit Isolated Demo Sandbox and switch to Main Application">
+                            <span class="demo-switch-track"><span class="demo-switch-knob"></span></span>
+                            <span>Demo ON</span>
+                        </a>
+                    <% } else { %>
+                        <a href="<%= demoSiteUrl %>" class="nav-demo-switch" title="Turn on Demo Mode in isolated sandbox (not connected to main app)">
+                            <span class="demo-switch-track"><span class="demo-switch-knob"></span></span>
+                            <span>Demo Mode</span>
+                        </a>
+                    <% } %>
+
                     <!-- Official GitHub Repository Link -->
                     <a href="https://github.com/RohanRastogi1/FRAUDGUARD-AI-Powered-Fraud-Detection-System" 
                        target="_blank" 
@@ -175,14 +194,17 @@
                             <%= navUser.getRole().name() %>
                         </span>
                     </div>
-                    <a href="<%= cp %>/logout" class="nav-logout-btn" id="logout-btn" title="Sign out of session">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                            <polyline points="16 17 21 12 16 7"></polyline>
-                            <line x1="21" y1="12" x2="9" y2="12"></line>
-                        </svg>
-                        <span>Sign Out</span>
-                    </a>
+                    <form action="<%= cp %>/logout" method="post" style="display: inline-flex; margin: 0;">
+                        <%= CsrfUtil.hiddenInput(request) %>
+                        <button type="submit" class="nav-logout-btn" id="logout-btn" style="font-family: inherit;" title="Sign out of session">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                                <polyline points="16 17 21 12 16 7"></polyline>
+                                <line x1="21" y1="12" x2="9" y2="12"></line>
+                            </svg>
+                            <span>Sign Out</span>
+                        </button>
+                    </form>
                 </div>
             <% } else { %>
                 <ul class="nav-links">
@@ -228,6 +250,19 @@
                             </span>
                         </span>
                     </button>
+
+                    <!-- Isolated Demo Sandbox Switch -->
+                    <% if (isDemoInstance) { %>
+                        <a href="<%= mainSiteUrl %>" class="nav-demo-switch is-demo" title="Exit Isolated Demo Sandbox and switch to Main Application">
+                            <span class="demo-switch-track"><span class="demo-switch-knob"></span></span>
+                            <span>Demo ON</span>
+                        </a>
+                    <% } else { %>
+                        <a href="<%= demoSiteUrl %>" class="nav-demo-switch" title="Turn on Demo Mode in isolated sandbox (not connected to main app)">
+                            <span class="demo-switch-track"><span class="demo-switch-knob"></span></span>
+                            <span>Demo Mode</span>
+                        </a>
+                    <% } %>
 
                     <!-- Official GitHub Repository Link -->
                     <a href="https://github.com/RohanRastogi1/FRAUDGUARD-AI-Powered-Fraud-Detection-System" 
@@ -358,9 +393,25 @@
                                 </span>
                             </a>
                         </li>
+                        <li>
+                            <button type="button" class="mobile-nav-item" style="width: 100%; background: transparent; border: none; text-align: left; font-family: inherit; cursor: pointer;" onclick="closeMobileNav(); openWhatsNewModal();">
+                                <span>What's New (v2.0 Upgrades)</span>
+                            </button>
+                        </li>
                     </ul>
 
                     <div class="mobile-nav-footer">
+                        <div style="margin-bottom: 0.85rem;">
+                            <% if (isDemoInstance) { %>
+                                <a href="<%= mainSiteUrl %>" class="btn btn-secondary" style="width: 100%; justify-content: center; height: 38px; font-weight: 600; color: #f59e0b; border-color: rgba(245, 158, 11, 0.4);">
+                                    <span>Exit Demo Sandbox &rarr; Main App</span>
+                                </a>
+                            <% } else { %>
+                                <a href="<%= demoSiteUrl %>" class="btn btn-secondary" style="width: 100%; justify-content: center; height: 38px; font-weight: 600; color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);">
+                                    <span>Switch to Isolated Demo Mode &nearr;</span>
+                                </a>
+                            <% } %>
+                        </div>
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.85rem;">
                             <span style="font-size: 0.82rem; color: var(--text-muted); font-weight: 600;">Theme Appearance</span>
                             <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Toggle Theme (Dark / Light)">
@@ -375,10 +426,13 @@
                                 </span>
                             </button>
                         </div>
-                        <a href="<%= cp %>/logout" class="btn btn-secondary" style="width: 100%; justify-content: center; height: 42px; font-weight: 600; color: #ef4444; border-color: rgba(239, 68, 68, 0.3);">
-                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                            <span>Sign Out</span>
-                        </a>
+                        <form action="<%= cp %>/logout" method="post" style="margin: 0; width: 100%;">
+                            <%= CsrfUtil.hiddenInput(request) %>
+                            <button type="submit" class="btn btn-secondary" style="width: 100%; justify-content: center; height: 42px; font-weight: 600; color: #ef4444; border-color: rgba(239, 68, 68, 0.3); font-family: inherit;">
+                                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                                <span>Sign Out</span>
+                            </button>
+                        </form>
                     </div>
                 <% } else { %>
                     <ul class="mobile-nav-list">
@@ -413,8 +467,24 @@
                                 </span>
                             </a>
                         </li>
+                        <li>
+                            <button type="button" class="mobile-nav-item" style="width: 100%; background: transparent; border: none; text-align: left; font-family: inherit; cursor: pointer;" onclick="closeMobileNav(); openWhatsNewModal();">
+                                <span>What's New (v2.0 Upgrades)</span>
+                            </button>
+                        </li>
                     </ul>
                     <div class="mobile-nav-footer">
+                        <div style="margin-bottom: 0.85rem;">
+                            <% if (isDemoInstance) { %>
+                                <a href="<%= mainSiteUrl %>" class="btn btn-secondary" style="width: 100%; justify-content: center; height: 38px; font-weight: 600; color: #f59e0b; border-color: rgba(245, 158, 11, 0.4);">
+                                    <span>Exit Demo Sandbox &rarr; Main App</span>
+                                </a>
+                            <% } else { %>
+                                <a href="<%= demoSiteUrl %>" class="btn btn-secondary" style="width: 100%; justify-content: center; height: 38px; font-weight: 600; color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);">
+                                    <span>Switch to Isolated Demo Mode &nearr;</span>
+                                </a>
+                            <% } %>
+                        </div>
                         <div style="display: flex; align-items: center; justify-content: space-between;">
                             <span style="font-size: 0.82rem; color: var(--text-muted); font-weight: 600;">Theme Appearance</span>
                             <button type="button" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Toggle Theme (Dark / Light)">
@@ -434,6 +504,17 @@
             </div>
         </div>
     </nav>
+
+    <% if (isDemoInstance) { %>
+        <div class="demo-sandbox-banner" role="status">
+            <span class="demo-sandbox-banner-badge">
+                <span class="pulse-dot pulse-dot-green"></span>
+                Demo Sandbox Mode
+            </span>
+            <span>Running in an isolated in-memory sandbox &mdash; not connected to the main application database.</span>
+            <a href="<%= mainSiteUrl %>" class="demo-sandbox-exit-link">Switch to Main App &rarr;</a>
+        </div>
+    <% } %>
 
     <script>
         /* Mobile Navigation Drawer Handlers */
@@ -510,8 +591,32 @@
             }
         }
         document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape') closeTeamModal();
+            if (e.key === 'Escape') {
+                closeTeamModal();
+                closeWhatsNewModal();
+            }
         });
+
+        /* What's New Changelog Modal Handlers */
+        function openWhatsNewModal() {
+            var modal = document.getElementById('whatsNewModal');
+            if (modal) {
+                modal.classList.add('open');
+                document.body.style.overflow = 'hidden';
+            }
+        }
+        function closeWhatsNewModal() {
+            var modal = document.getElementById('whatsNewModal');
+            if (modal) {
+                modal.classList.remove('open');
+                document.body.style.overflow = '';
+            }
+        }
+        function handleWhatsNewBackdropClick(e) {
+            if (e.target && e.target.id === 'whatsNewModal') {
+                closeWhatsNewModal();
+            }
+        }
     </script>
 
     <!-- Global Luxury Pop-Up Modal: TeamRootOps Engineering Roster (Zero Exposed Emails) -->
@@ -679,6 +784,148 @@
                 </div>
                 <div>
                     <button type="button" class="btn btn-primary btn-sm" onclick="closeTeamModal()" style="min-width: 90px;">Done</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Global What's New & Security Improvements Modal -->
+    <div id="whatsNewModal" class="team-modal-backdrop" onclick="handleWhatsNewBackdropClick(event)" role="dialog" aria-modal="true" aria-labelledby="whatsNewModalTitle">
+        <div class="team-modal-card">
+            <div class="team-modal-header">
+                <div>
+                    <span class="team-modal-badge-chip">
+                        <span class="pulse-dot pulse-dot-green"></span>
+                        Release v2.0 &bull; Security &amp; Architecture Upgrades
+                    </span>
+                    <h3 id="whatsNewModalTitle" class="team-modal-title">
+                        <span>What's New in FraudGuard</span>
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle;">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                            <path d="M9 12l2 2 4-4"/>
+                        </svg>
+                    </h3>
+                    <p class="team-modal-subtitle">
+                        Hardened authentication, atomic JDBC concurrency locks, CSRF defense, and isolated demo sandbox.
+                    </p>
+                </div>
+                <button type="button" class="team-modal-close-btn" onclick="closeWhatsNewModal()" title="Close Pop-Up (Esc)" aria-label="Close Pop-Up">&times;</button>
+            </div>
+
+            <div class="team-modal-stats-bar">
+                <span class="team-modal-stat-pill">
+                    <span class="pulse-dot pulse-dot-green"></span>
+                    <strong>7 Core Improvements</strong>
+                </span>
+                <span class="team-modal-stat-pill">
+                    <strong>47 / 47 JUnit Tests Passing</strong>
+                </span>
+                <span class="team-modal-stat-pill">
+                    <strong>Zero Hardcoded Secrets</strong>
+                </span>
+            </div>
+
+            <div class="team-modal-body">
+                <div class="whatsnew-list">
+                    <div class="whatsnew-item">
+                        <span class="whatsnew-icon">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </span>
+                        <div class="whatsnew-content">
+                            <div class="whatsnew-title-row">
+                                <span class="whatsnew-title">PBKDF2-HMAC-SHA256 Password Hashing</span>
+                                <span class="whatsnew-pill">Security</span>
+                            </div>
+                            <p class="whatsnew-desc">Upgraded <code>SecurityUtil</code> from salted SHA-256 to 120,000-iteration PBKDF2-HMAC-SHA256 with 16-byte <code>SecureRandom</code> salts and constant-time comparison.</p>
+                        </div>
+                    </div>
+
+                    <div class="whatsnew-item">
+                        <span class="whatsnew-icon accent-orange">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 2v20"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                        </span>
+                        <div class="whatsnew-content">
+                            <div class="whatsnew-title-row">
+                                <span class="whatsnew-title">Concurrency-Safe Atomic Transfers</span>
+                                <span class="whatsnew-pill">ACID / JDBC</span>
+                            </div>
+                            <p class="whatsnew-desc">Hardened <code>executeAtomicTransfer()</code> with deterministic-order <code>SELECT ... FOR UPDATE</code> row locks and conditional atomic balance debits (<code>WHERE balance &gt;= ?</code>) to prevent double-spend races.</p>
+                        </div>
+                    </div>
+
+                    <div class="whatsnew-item">
+                        <span class="whatsnew-icon accent-sky">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        </span>
+                        <div class="whatsnew-content">
+                            <div class="whatsnew-title-row">
+                                <span class="whatsnew-title">Synchronizer-Token CSRF Protection</span>
+                                <span class="whatsnew-pill">Servlets</span>
+                            </div>
+                            <p class="whatsnew-desc">Added 256-bit per-session CSRF tokens rotated on login and verified across every state-changing <code>POST</code> route (<code>/login</code>, <code>/logout</code>, <code>/transaction/new</code>, and <code>/admin/*</code>).</p>
+                        </div>
+                    </div>
+
+                    <div class="whatsnew-item">
+                        <span class="whatsnew-icon">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+                        </span>
+                        <div class="whatsnew-content">
+                            <div class="whatsnew-title-row">
+                                <span class="whatsnew-title">Fail-Closed Production Database Safety</span>
+                                <span class="whatsnew-pill">Reliability</span>
+                            </div>
+                            <p class="whatsnew-desc">Removed silent MySQL-to-H2 switching in production. Primary database outages now fail safely via <code>DatabaseException</code> instead of writing to temporary in-memory datasets.</p>
+                        </div>
+                    </div>
+
+                    <div class="whatsnew-item">
+                        <span class="whatsnew-icon accent-sky">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2" y="7" width="20" height="10" rx="5"/><circle cx="16" cy="12" r="2.5" fill="currentColor"/></svg>
+                        </span>
+                        <div class="whatsnew-content">
+                            <div class="whatsnew-title-row">
+                                <span class="whatsnew-title">Isolated Switchable Demo Sandbox</span>
+                                <span class="whatsnew-pill">Architecture</span>
+                            </div>
+                            <p class="whatsnew-desc">Separated Demo Mode (<code>demo.fraudguard.rohanrastogi.in</code>) into an isolated H2 sandbox with ephemeral per-boot passwords, keeping production free of predictable demo credentials.</p>
+                        </div>
+                    </div>
+
+                    <div class="whatsnew-item">
+                        <span class="whatsnew-icon accent-orange">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                        </span>
+                        <div class="whatsnew-content">
+                            <div class="whatsnew-title-row">
+                                <span class="whatsnew-title">Hardened Cookies, Sessions &amp; Logout</span>
+                                <span class="whatsnew-pill">Web Tier</span>
+                            </div>
+                            <p class="whatsnew-desc">Configured <code>HttpOnly</code>, <code>Secure</code>, and <code>SameSite=Lax</code> cookies, cookie-only tracking, 30-min idle + 8-hr absolute session timeouts, <code>no-store</code> cache headers, security logging, and <code>POST</code>-only logout.</p>
+                        </div>
+                    </div>
+
+                    <div class="whatsnew-item">
+                        <span class="whatsnew-icon">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="2" width="14" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                        </span>
+                        <div class="whatsnew-content">
+                            <div class="whatsnew-title-row">
+                                <span class="whatsnew-title">Mobile Responsive Polish &amp; 47 JUnit Tests</span>
+                                <span class="whatsnew-pill">Quality</span>
+                            </div>
+                            <p class="whatsnew-desc">Refined mobile hero actions, icons, and pipeline animations, and added concurrency, CSRF, session timeout, and fail-closed DB test suites (47/47 passing).</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="team-modal-footer">
+                <div style="font-size: 0.76rem; color: var(--text-muted);">
+                    FraudGuard Release v2.0 &bull; Security &amp; Concurrency Hardening
+                </div>
+                <div>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="closeWhatsNewModal()" style="min-width: 90px;">Got It</button>
                 </div>
             </div>
         </div>

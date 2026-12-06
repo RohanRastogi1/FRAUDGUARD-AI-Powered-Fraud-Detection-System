@@ -57,18 +57,25 @@ public class TransactionServiceImpl implements TransactionService {
         if (user == null) {
             throw new InvalidTransactionException("Initiating user cannot be null.");
         }
-        if (!user.canTransact()) {
-            throw new InvalidTransactionException("User account is not eligible for transaction operations (Status: " + user.getStatus() + ").");
+        User authoritativeUser = user;
+        if (user.getId() != null) {
+            authoritativeUser = userDAO.findById(user.getId())
+                    .orElseThrow(() -> new InvalidTransactionException("Initiating user account not found."));
+            user.setBalance(authoritativeUser.getBalance());
+            user.setStatus(authoritativeUser.getStatus());
+        }
+        if (!authoritativeUser.canTransact()) {
+            throw new InvalidTransactionException("User account is not eligible for transaction operations (Status: " + authoritativeUser.getStatus() + ").");
         }
 
         // 1. Validate domain invariants
         transaction.validate();
 
         // 2. Build temporal behavioral context from database
-        TransactionContext context = buildContextForUser(user.getId());
+        TransactionContext context = buildContextForUser(authoritativeUser.getId());
 
         // 3. Evaluate transaction through the Fraud Engine
-        RiskScore riskScore = fraudAnalysisService.evaluateRisk(transaction, user, context);
+        RiskScore riskScore = fraudAnalysisService.evaluateRisk(transaction, authoritativeUser, context);
 
         // 4. Assign status based on evaluated score and critical rules
         FraudAlert alert = null;

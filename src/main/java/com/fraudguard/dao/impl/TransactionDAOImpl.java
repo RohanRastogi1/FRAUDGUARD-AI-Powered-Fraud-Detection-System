@@ -310,19 +310,27 @@ public class TransactionDAOImpl implements TransactionDAO {
     }
 
     /**
-     * Executes an atomic transfer workflow demonstrating JDBC Transaction Management:
+     * Executes an atomic transfer workflow demonstrating concurrency-safe JDBC Transaction Management:
      * 1. conn.setAutoCommit(false)
-     * 2. Checks sender balance and debits sender if APPROVED
-     * 3. Credits recipient if known internal account
-     * 4. Persists Transaction with generated ID
-     * 5. If alert != null, persists FraudAlert linked to Transaction ID
-     * 6. Persists AuditLog
-     * 7. conn.commit()
-     * On any error: conn.rollback()
+     * 2. Acquires database row locks (SELECT ... FOR UPDATE) in deterministic ID order
+     * 3. Executes conditional atomic balance debit (WHERE balance >= amount) if APPROVED
+     * 4. Atomically credits internal recipient if present (balance = balance + amount)
+     * 5. Persists Transaction with generated ID
+     * 6. If alert != null, persists FraudAlert linked to Transaction ID
+     * 7. Persists AuditLog
+     * 8. conn.commit()
+     * On any error or insufficient funds: conn.rollback()
      */
     @Override
     public AtomicTransferResult executeAtomicTransfer(Transaction tx, User sender, Long recipientUserId,
                                                       FraudAlert alert, AuditLog auditLog) {
+        if (tx == null || sender == null || sender.getId() == null) {
+            throw new IllegalArgumentException("Transaction and sender with valid ID are required.");
+        }
+        if (tx.getAmount() == null || tx.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            return new AtomicTransferResult(false, tx, "Transfer amount must be positive.");
+        }
+
         Connection conn = null;
         try {
             conn = DatabaseConnection.getConnection();
@@ -330,26 +338,49 @@ public class TransactionDAOImpl implements TransactionDAO {
 
             // 1. Balance management: Only deduct if transaction is APPROVED
             if (tx.getStatus() == TransactionStatus.APPROVED) {
-                if (sender.getBalance().compareTo(tx.getAmount()) < 0) {
+                Long senderId = sender.getId();
+                Long targetRecipientId = (recipientUserId != null && !recipientUserId.equals(senderId))
+                        ? recipientUserId
+                        : null;
+
+                Optional<BigDecimal> senderBalanceOpt;
+                boolean recipientExists = false;
+
+                // Lock rows in ascending user ID order to avoid deadlocks under concurrent transfers
+                if (targetRecipientId != null && targetRecipientId < senderId) {
+                    recipientExists = userDAO.findBalanceForUpdate(targetRecipientId, conn).isPresent();
+                    senderBalanceOpt = userDAO.findBalanceForUpdate(senderId, conn);
+                } else {
+                    senderBalanceOpt = userDAO.findBalanceForUpdate(senderId, conn);
+                    if (targetRecipientId != null) {
+                        recipientExists = userDAO.findBalanceForUpdate(targetRecipientId, conn).isPresent();
+                    }
+                }
+
+                if (senderBalanceOpt.isEmpty()) {
+                    conn.rollback();
+                    return new AtomicTransferResult(false, tx, "Sender account not found.");
+                }
+
+                BigDecimal authoritativeSenderBalance = senderBalanceOpt.get();
+                if (authoritativeSenderBalance.compareTo(tx.getAmount()) < 0) {
                     conn.rollback();
                     return new AtomicTransferResult(false, tx, "Insufficient funds in account.");
                 }
 
-                BigDecimal newSenderBalance = sender.getBalance().subtract(tx.getAmount());
-                boolean senderUpdated = userDAO.updateBalance(sender.getId(), newSenderBalance, conn);
-                if (!senderUpdated) {
+                boolean senderDebited = userDAO.debitBalanceIfSufficient(senderId, tx.getAmount(), conn);
+                if (!senderDebited) {
                     conn.rollback();
-                    return new AtomicTransferResult(false, tx, "Failed to update sender account balance.");
+                    return new AtomicTransferResult(false, tx, "Insufficient funds in account.");
                 }
-                sender.setBalance(newSenderBalance);
+                sender.setBalance(authoritativeSenderBalance.subtract(tx.getAmount()));
 
-                // Credit recipient if internal user
-                if (recipientUserId != null) {
-                    Optional<User> recipientOpt = userDAO.findById(recipientUserId, conn);
-                    if (recipientOpt.isPresent()) {
-                        User recipient = recipientOpt.get();
-                        BigDecimal newRecipientBalance = recipient.getBalance().add(tx.getAmount());
-                        userDAO.updateBalance(recipient.getId(), newRecipientBalance, conn);
+                // Atomically credit internal recipient if present
+                if (targetRecipientId != null && recipientExists) {
+                    boolean credited = userDAO.creditBalance(targetRecipientId, tx.getAmount(), conn);
+                    if (!credited) {
+                        conn.rollback();
+                        return new AtomicTransferResult(false, tx, "Failed to credit recipient account balance.");
                     }
                 }
             }

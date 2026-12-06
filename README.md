@@ -168,17 +168,15 @@ erDiagram
 
 ---
 
-## 6. Pre-Configured Demonstration Personas
+## 6. Role-Based Access Control (RBAC) & Account Personas
 
-For instant demonstration and viva testing, the platform includes pre-seeded accounts accessible via **One-Click Demo Fill** on the login page:
+FraudGuard enforces server-side RBAC across Customer, Fraud Analyst, and Administrator portals. Predictable demo credentials are disabled in production; accounts should be provisioned with `PBKDF2WithHmacSHA256` password hashes via `SecurityUtil` (or explicit non-production `DEMO_*_PASSWORD` environment variables during local testing):
 
-| Persona | Role | Username | Password | Purpose & Capabilities | Initial Balance |
-|---|---|---|---|---|---|
-| **SuperAdmin** | `ADMIN` | `admin` | `password` | Executive KPI analytics, user status changes, global transaction monitor, immutable audit logs | $0.00 |
-| **Fraud Analyst** | `ANALYST` | `analyst` | `password` | Alert triage queue, rule inspection, investigative resolution (Approve vs Reject) | $0.00 |
-| **John Doe** | `CUSTOMER` | `john_doe` | `password` | High-volume primary customer with rich 30-day baseline history | **₹2,50,000.00** |
-| **Jane Smith** | `CUSTOMER` | `jane_smith` | `password` | Moderate-activity customer profile | **₹1,50,000.00** |
-| **Bob Taylor** | `CUSTOMER` | `bob_taylor` | `password` | High-risk customer profile used for rapid drain & velocity demonstrations | **₹50,000.00** |
+| Persona | Role | Typical Handle | Purpose & Capabilities |
+|---|---|---|---|
+| **Administrator** | `ADMIN` | `admin` | Executive KPI analytics, user status changes, global transaction monitor, immutable audit logs |
+| **Fraud Analyst** | `ANALYST` | `analyst` | Alert triage queue, rule inspection, investigative resolution (Approve vs Reject) |
+| **Customer Account** | `CUSTOMER` | `john_doe` | Outgoing INR transfers, transaction history, personal security alert visibility |
 
 ---
 
@@ -252,7 +250,7 @@ mvn clean test
 |---|---|---|
 | **`ModelTest`** | Domain Models & OOP | Encapsulation, risk level boundaries, RBAC role methods, invariant checks |
 | **`FraudDetectionEngineTest`** | Detection Core | Evaluation of all 7 rules, multithreaded `ExecutorService` safety, scoring accuracy |
-| **`SecurityUtilTest`** | Cryptography | Salted SHA-256 password hashing, XSS HTML sanitization |
+| **`SecurityUtilTest`** | Cryptography | PBKDF2-HMAC-SHA256 password hashing, CSRF token generation, XSS HTML sanitization |
 | **`JdbcDaoTest`** | Persistence & ACID | CRUD persistence, PreparedStatement safety, atomic balance rollback on failure |
 | **`ServiceLayerTest`** | Business Orchestration | Authentication isolation, transaction authorization, rule integration |
 | **`FullPipelineIntegrationTest`** | End-to-End | Registration &rarr; Send Funds &rarr; Heuristic Scoring &rarr; Alert Triage |

@@ -3,24 +3,34 @@ package com.fraudguard.util;
 import com.fraudguard.exception.DatabaseException;
 
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Properties;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Manages JDBC database connectivity for the FraudGuard platform.
  * Supports configurable connection properties from classpath, environment variables,
- * JVM system properties, and dynamic overrides for unit/integration testing.
+ * JVM system properties, and explicit overrides for automated testing.
  *
- * Resilience Feature:
- * Automatically falls back to embedded/in-memory mode if a local MySQL instance
- * is inaccessible or unprovisioned, guaranteeing zero downtime.
+ * Isolation & Production Safety:
+ * - In production (default), fails safely with DatabaseException when primary MySQL is unreachable.
+ * - In explicit non-production Demo Mode (APP_ENV=demo + DEMO_MODE=true), bypasses primary MySQL
+ *   completely and runs inside an isolated in-memory H2 sandbox database so demo traffic never touches
+ *   main application data.
  */
 public class DatabaseConnection {
 
+    private static final Logger LOGGER = Logger.getLogger(DatabaseConnection.class.getName());
     private static final String DEFAULT_PROPERTIES_FILE = "db.properties";
     private static Properties cachedProperties = null;
 
@@ -30,11 +40,12 @@ public class DatabaseConnection {
     private static volatile String overridePassword = null;
     private static volatile String overrideDriver = null;
 
-    // Resilience Fallback State
+    // Isolated non-production fallback/demo state
     private static volatile boolean fallbackActive = false;
     private static volatile boolean fallbackInitialized = false;
-    private static volatile boolean telemetrySeeded = false;
-    private static final String FALLBACK_H2_URL = "jdbc:h2:mem:fraudguard_live_db;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
+    private static volatile boolean liveTelemetryEnsured = false;
+    private static final String FALLBACK_H2_URL = "jdbc:h2:mem:fraudguard_demo_sandbox;MODE=MySQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1";
+    private static final Map<String, String> DEMO_RUNTIME_CREDENTIALS = new LinkedHashMap<>();
 
     static {
         loadProperties();
@@ -77,6 +88,13 @@ public class DatabaseConnection {
         overrideDriver = null;
     }
 
+    public static synchronized void resetDemoSandboxForTesting() {
+        fallbackActive = false;
+        fallbackInitialized = false;
+        liveTelemetryEnsured = false;
+        DEMO_RUNTIME_CREDENTIALS.clear();
+    }
+
     public static String getUrl() {
         if (overrideUrl != null) return overrideUrl;
         String env = System.getenv("DB_URL");
@@ -116,53 +134,106 @@ public class DatabaseConnection {
     }
 
     /**
+     * Returns demo account credentials only when explicit non-production Demo Mode is active.
+     * Always returns an empty map in production.
+     */
+    public static synchronized Map<String, String> getDemoCredentials() {
+        if (!AppConfig.isDemoMode()) {
+            return Collections.emptyMap();
+        }
+        ensureDemoSandboxInitialized();
+        return Collections.unmodifiableMap(new LinkedHashMap<>(DEMO_RUNTIME_CREDENTIALS));
+    }
+
+    /**
+     * Eagerly initializes the isolated H2 demo sandbox when Demo Mode is explicitly enabled.
+     */
+    public static synchronized void ensureDemoSandboxInitialized() {
+        if (!AppConfig.isDemoMode() || overrideUrl != null) {
+            return;
+        }
+        try (Connection ignored = getDemoSandboxConnection()) {
+            // Initialization and telemetry seeding completed
+        } catch (SQLException e) {
+            throw new DatabaseException("Failed to initialize isolated demo sandbox: " + e.getMessage(), e);
+        }
+    }
+
+    /**
      * Obtains a physical JDBC Connection.
-     * Tries primary MySQL configuration first; falls back seamlessly to embedded mode if unreachable.
+     * - When overrideUrl is configured (tests), connects directly to it.
+     * - When explicit Demo Mode is active (non-production), routes directly to the isolated H2 sandbox
+     *   without ever contacting the primary MySQL database.
+     * - Otherwise connects to primary MySQL and fails safely if unavailable (unless non-production
+     *   DB_ALLOW_FALLBACK=true is explicitly set).
      */
     public static Connection getConnection() {
-        // If an explicit override is configured (e.g. during unit tests), honor it directly
         if (overrideUrl != null) {
             try {
-                Connection conn = DriverManager.getConnection(overrideUrl, overrideUser != null ? overrideUser : "sa", overridePassword != null ? overridePassword : "");
-                ensureLiveTelemetry(conn);
-                return conn;
+                return DriverManager.getConnection(
+                        overrideUrl,
+                        overrideUser != null ? overrideUser : "sa",
+                        overridePassword != null ? overridePassword : ""
+                );
             } catch (SQLException e) {
-                throw new DatabaseException("Override connection failed: " + e.getMessage(), e);
+                throw new DatabaseException("Override database connection failed: " + e.getMessage(), e);
             }
         }
 
-        // If fallback mode is already active, return embedded connection directly
+        // Complete isolation: Demo Mode never touches the main application's MySQL database
+        if (AppConfig.isDemoMode()) {
+            return getDemoSandboxConnection();
+        }
+
+        // Reuse explicit non-production fallback only if still permitted
         if (fallbackActive) {
+            if (!AppConfig.isDatabaseFallbackAllowed()) {
+                fallbackActive = false;
+                throw new DatabaseException("Database fallback is disabled in the current environment.");
+            }
             try {
-                Connection conn = DriverManager.getConnection(FALLBACK_H2_URL, "sa", "");
-                ensureLiveTelemetry(conn);
-                return conn;
+                return DriverManager.getConnection(FALLBACK_H2_URL, "sa", "");
             } catch (SQLException e) {
-                throw new DatabaseException("Embedded database connection error: " + e.getMessage(), e);
+                throw new DatabaseException("Embedded fallback database connection error: " + e.getMessage(), e);
             }
         }
 
         // Try primary MySQL connection
         try {
             Class.forName(getDriver());
-            Connection conn = DriverManager.getConnection(getUrl(), getUser(), getPassword());
-            ensureLiveTelemetry(conn);
-            return conn;
+            return DriverManager.getConnection(getUrl(), getUser(), getPassword());
         } catch (Exception ex) {
-            // MySQL unavailable or credentials rejected — initialize embedded resilient fallback
+            if (!AppConfig.isDatabaseFallbackAllowed()) {
+                LOGGER.log(Level.SEVERE, "Primary database connection failed and embedded fallback is disabled (env={0}).", AppConfig.getEnvironment());
+                throw new DatabaseException("Primary database unavailable and H2 fallback is disabled in production.", ex);
+            }
+
+            LOGGER.log(Level.WARNING, "Primary MySQL unavailable in non-production environment; initializing explicit H2 fallback.", ex);
             initFallbackDatabase();
             try {
-                Connection conn = DriverManager.getConnection(FALLBACK_H2_URL, "sa", "");
-                ensureLiveTelemetry(conn);
-                return conn;
+                return DriverManager.getConnection(FALLBACK_H2_URL, "sa", "");
             } catch (SQLException e) {
                 throw new DatabaseException("Failed to establish primary and fallback database connections: " + e.getMessage(), e);
             }
         }
     }
 
+    private static Connection getDemoSandboxConnection() {
+        initFallbackDatabase();
+        try {
+            Connection conn = DriverManager.getConnection(FALLBACK_H2_URL, "sa", "");
+            ensureLiveTelemetry(conn);
+            return conn;
+        } catch (SQLException e) {
+            throw new DatabaseException("Isolated demo sandbox connection error: " + e.getMessage(), e);
+        }
+    }
+
     private static synchronized void initFallbackDatabase() {
         if (fallbackInitialized) return;
+        if (!AppConfig.isDatabaseFallbackAllowed() && !AppConfig.isDemoMode()) {
+            throw new DatabaseException("Attempted to initialize H2 fallback while disabled.");
+        }
 
         try {
             Class.forName("org.h2.Driver");
@@ -226,36 +297,81 @@ public class DatabaseConnection {
                         "ip_address VARCHAR(45), " +
                         "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
 
-                // Seed Default User Accounts with realistic Indian Rupee balances
-                stmt.execute("INSERT INTO users (id, username, password_hash, email, full_name, role, status, balance) VALUES " +
-                        "(1, 'admin', 'fg_salt_2026$lML0jFQ4sxiZuEX+1XvhD7v/IcbANyCsPazOFN4sq7Q=', 'admin@fraudguard.local', 'TeamRootOps Admin', 'ADMIN', 'ACTIVE', 0.00), " +
-                        "(2, 'analyst', 'fg_salt_2026$Qz407HNlbKg1qqRlg8iPixcRzhI9L+QngCCpyYM4NaI=', 'analyst@fraudguard.local', 'Sarah Connor', 'ANALYST', 'ACTIVE', 0.00), " +
-                        "(3, 'john_doe', 'fg_salt_2026$UZ8WCuNPDCV7P3WGTjTUxpRsdT7iRnkvojDsu5DHOcs=', 'john@example.com', 'Johnathan Doe', 'CUSTOMER', 'ACTIVE', 250000.00), " +
-                        "(4, 'jane_smith', 'fg_salt_2026$UZ8WCuNPDCV7P3WGTjTUxpRsdT7iRnkvojDsu5DHOcs=', 'jane@example.com', 'Jane Smith', 'CUSTOMER', 'ACTIVE', 185400.00), " +
-                        "(5, 'superadmin', 'fg_salt_2026$lML0jFQ4sxiZuEX+1XvhD7v/IcbANyCsPazOFN4sq7Q=', 'superadmin@fraudguard.local', 'TeamRootOps', 'ADMIN', 'ACTIVE', 500000.00), " +
-                        "(6, 'anant_kumar', 'fg_salt_2026$UZ8WCuNPDCV7P3WGTjTUxpRsdT7iRnkvojDsu5DHOcs=', 'anant@fraudguard.local', 'Anant Kumar', 'CUSTOMER', 'ACTIVE', 325000.00), " +
-                        "(7, 'kumar_arya', 'fg_salt_2026$UZ8WCuNPDCV7P3WGTjTUxpRsdT7iRnkvojDsu5DHOcs=', 'kumar@fraudguard.local', 'Kumar Arya', 'CUSTOMER', 'ACTIVE', 210000.00), " +
-                        "(8, 'rohan_tevatia', 'fg_salt_2026$UZ8WCuNPDCV7P3WGTjTUxpRsdT7iRnkvojDsu5DHOcs=', 'rohan.tevatia@fraudguard.local', 'Rohan Tevatia', 'CUSTOMER', 'ACTIVE', 480000.00)");
-            }
-            try (Connection conn = DriverManager.getConnection(FALLBACK_H2_URL, "sa", "");
-                 Statement stmt = conn.createStatement()) {
-                stmt.executeUpdate("UPDATE users SET username = 'superadmin', full_name = 'TeamRootOps', email = 'superadmin@fraudguard.local' WHERE id = 5 OR username = 'superadmin@rohanrastogi.in'");
-                stmt.executeUpdate("UPDATE users SET full_name = 'TeamRootOps Admin' WHERE id = 1");
-            } catch (Exception ignored) {
+                if (AppConfig.isDemoMode()) {
+                    seedNonProductionDemoUsers(conn);
+                }
             }
             fallbackInitialized = true;
             fallbackActive = true;
-        } catch (Exception ignored) {
+        } catch (Exception ex) {
+            throw new DatabaseException("Failed to initialize embedded fallback database: " + ex.getMessage(), ex);
         }
     }
 
-    private static volatile boolean liveTelemetryEnsured = false;
+    private static void seedNonProductionDemoUsers(Connection conn) throws SQLException {
+        String adminPassword = resolveDemoPassword("DEMO_ADMIN_PASSWORD", "admin");
+        String analystPassword = resolveDemoPassword("DEMO_ANALYST_PASSWORD", "analyst");
+        String customerPassword = resolveDemoPassword("DEMO_CUSTOMER_PASSWORD", "customer");
+
+        DEMO_RUNTIME_CREDENTIALS.clear();
+        DEMO_RUNTIME_CREDENTIALS.put("superadmin", adminPassword);
+        DEMO_RUNTIME_CREDENTIALS.put("admin", adminPassword);
+        DEMO_RUNTIME_CREDENTIALS.put("analyst", analystPassword);
+        DEMO_RUNTIME_CREDENTIALS.put("john_doe", customerPassword);
+
+        try (Statement check = conn.createStatement();
+             ResultSet rs = check.executeQuery("SELECT COUNT(*) FROM users")) {
+            if (rs.next() && rs.getInt(1) > 0) {
+                return;
+            }
+        }
+
+        String adminHash = SecurityUtil.hashPassword(adminPassword);
+        String analystHash = SecurityUtil.hashPassword(analystPassword);
+        String customerHash = SecurityUtil.hashPassword(customerPassword);
+
+        String insertSql = "INSERT INTO users (id, username, password_hash, email, full_name, role, status, balance) " +
+                "VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', ?)";
+        try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
+            addDemoUserRow(ps, 1L, "admin", adminHash, "admin@fraudguard.local", "TeamRootOps Admin", "ADMIN", "0.00");
+            addDemoUserRow(ps, 2L, "analyst", analystHash, "analyst@fraudguard.local", "Sarah Connor", "ANALYST", "0.00");
+            addDemoUserRow(ps, 3L, "john_doe", customerHash, "john@example.com", "Johnathan Doe", "CUSTOMER", "250000.00");
+            addDemoUserRow(ps, 4L, "jane_smith", customerHash, "jane@example.com", "Jane Smith", "CUSTOMER", "185400.00");
+            addDemoUserRow(ps, 5L, "superadmin", adminHash, "superadmin@fraudguard.local", "TeamRootOps", "ADMIN", "500000.00");
+            addDemoUserRow(ps, 6L, "anant_kumar", customerHash, "anant@fraudguard.local", "Anant Kumar", "CUSTOMER", "325000.00");
+            addDemoUserRow(ps, 7L, "kumar_arya", customerHash, "kumar@fraudguard.local", "Kumar Arya", "CUSTOMER", "210000.00");
+            addDemoUserRow(ps, 8L, "rohan_tevatia", customerHash, "rohan.tevatia@fraudguard.local", "Rohan Tevatia", "CUSTOMER", "480000.00");
+        }
+    }
+
+    private static void addDemoUserRow(PreparedStatement ps, long id, String username, String passwordHash,
+                                       String email, String fullName, String role, String balance) throws SQLException {
+        ps.setLong(1, id);
+        ps.setString(2, username);
+        ps.setString(3, passwordHash);
+        ps.setString(4, email);
+        ps.setString(5, fullName);
+        ps.setString(6, role);
+        ps.setBigDecimal(7, new BigDecimal(balance));
+        ps.executeUpdate();
+    }
+
+    private static String resolveDemoPassword(String envVarName, String roleLabel) {
+        String configured = AppConfig.getSetting(null, envVarName, null, null);
+        if (configured != null && !configured.isEmpty()) {
+            return configured;
+        }
+        // Generate an ephemeral non-predictable password per boot rather than hardcoding defaults
+        String generated = "FgDemo!" + SecurityUtil.generateCsrfToken().substring(0, 12);
+        LOGGER.info(String.format("[DEMO SANDBOX] Generated ephemeral %s password (set %s to customize).", roleLabel, envVarName));
+        return generated;
+    }
 
     /**
-     * Seeds initial live telemetry and realistic Indian transactions/alerts if transactions table is empty.
+     * Seeds demo telemetry transactions/alerts only when explicit non-production DEMO_MODE is active.
      */
     public static synchronized void ensureLiveTelemetry(Connection conn) {
-        if (conn == null || liveTelemetryEnsured) return;
+        if (conn == null || liveTelemetryEnsured || !AppConfig.isDemoMode()) return;
         try (Statement checkStmt = conn.createStatement()) {
             boolean needSeed = false;
             try (ResultSet rs = checkStmt.executeQuery("SELECT COUNT(*) FROM transactions")) {
@@ -263,7 +379,7 @@ public class DatabaseConnection {
                     needSeed = true;
                 }
             } catch (SQLException ignore) {
-                // Table might not exist yet
+                return;
             }
 
             if (needSeed) {
@@ -296,17 +412,6 @@ public class DatabaseConnection {
                             "(4, 1, 'admin', 'RESOLVED_ALERT', 'FRAUD_ALERT', 3, 'Alert #3 for TXN-IN-982113 resolved by TeamRootOps Admin following customer authentication.', '127.0.0.1', TIMESTAMPADD(MINUTE, -420, CURRENT_TIMESTAMP))");
                 } catch (SQLException ignore) {
                 }
-            }
-
-            // Ensure customer balances are in INR
-            try (Statement userStmt = conn.createStatement()) {
-                userStmt.executeUpdate("UPDATE users SET balance = 250000.00 WHERE id = 3 AND balance < 50000.00");
-                userStmt.executeUpdate("UPDATE users SET balance = 185400.00 WHERE id = 4 AND balance < 50000.00");
-                userStmt.executeUpdate("UPDATE users SET balance = 500000.00 WHERE id = 5 AND balance < 100000.00");
-                userStmt.executeUpdate("UPDATE users SET balance = 325000.00 WHERE id = 6 AND balance < 50000.00");
-                userStmt.executeUpdate("UPDATE users SET balance = 210000.00 WHERE id = 7 AND balance < 50000.00");
-                userStmt.executeUpdate("UPDATE users SET balance = 480000.00 WHERE id = 8 AND balance < 50000.00");
-            } catch (SQLException ignore) {
             }
 
             liveTelemetryEnsured = true;

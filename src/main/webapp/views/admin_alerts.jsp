@@ -1,5 +1,6 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="com.fraudguard.model.FraudAlert" %>
+<%@ page import="com.fraudguard.util.CsrfUtil" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.time.format.DateTimeFormatter" %>
 <%
@@ -22,6 +23,10 @@
 <% if ("status_updated".equals(msg)) { %>
     <div class="alert-box alert-success">
         <span>Fraud alert status and review notes successfully updated.</span>
+    </div>
+<% } else if ("action_error".equals(msg)) { %>
+    <div class="alert-box alert-danger">
+        <span>Unable to update alert status. Please check the selected alert and try again.</span>
     </div>
 <% } %>
 
@@ -91,6 +96,7 @@
                             </td>
                             <td data-label="Analyst Action">
                                 <form action="<%= cp %>/admin/alert-action" method="post" style="display: flex; flex-direction: column; gap: 0.4rem; width: 100%;">
+                                    <%= CsrfUtil.hiddenInput(request) %>
                                     <input type="hidden" name="alertId" value="<%= a.getId() %>">
                                     <div style="display: flex; gap: 0.35rem; width: 100%;">
                                         <select name="status" class="form-control" style="padding: 0.3rem 0.5rem; font-size: 0.8rem; flex: 1;">

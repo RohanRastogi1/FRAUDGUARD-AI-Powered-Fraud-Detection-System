@@ -31,6 +31,21 @@ public interface UserDAO {
 
     boolean updateBalance(Long userId, BigDecimal newBalance, Connection conn);
 
+    /**
+     * Locks the user's row within an active transaction and returns their authoritative current balance.
+     */
+    Optional<BigDecimal> findBalanceForUpdate(Long userId, Connection conn);
+
+    /**
+     * Atomically debits the user's balance only if current balance >= amount.
+     */
+    boolean debitBalanceIfSufficient(Long userId, BigDecimal amount, Connection conn);
+
+    /**
+     * Atomically credits the user's balance inside an active transaction.
+     */
+    boolean creditBalance(Long userId, BigDecimal amount, Connection conn);
+
     boolean updateStatus(Long userId, UserStatus status);
 
     boolean delete(Long id);

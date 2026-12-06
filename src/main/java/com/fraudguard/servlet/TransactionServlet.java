@@ -6,6 +6,7 @@ import com.fraudguard.model.TransactionType;
 import com.fraudguard.model.User;
 import com.fraudguard.service.TransactionService;
 import com.fraudguard.service.impl.TransactionServiceImpl;
+import com.fraudguard.util.CsrfUtil;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
@@ -15,6 +16,8 @@ import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Servlet handling submission and real-time fraud scoring of new financial transactions.
@@ -22,6 +25,7 @@ import java.math.BigDecimal;
 @WebServlet("/transaction/new")
 public class TransactionServlet extends HttpServlet {
 
+    private static final Logger LOGGER = Logger.getLogger(TransactionServlet.class.getName());
     private TransactionService transactionService;
 
     @Override
@@ -39,8 +43,17 @@ public class TransactionServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
+        if (!CsrfUtil.isValid(request)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN, "CSRF token validation failed.");
+            return;
+        }
+
         HttpSession session = request.getSession(false);
-        User currentUser = (User) session.getAttribute("currentUser");
+        User currentUser = session != null ? (User) session.getAttribute("currentUser") : null;
+        if (currentUser == null) {
+            response.sendRedirect(request.getContextPath() + "/login?error=auth_required");
+            return;
+        }
 
         String amountStr = request.getParameter("amount");
         String recipientAccount = request.getParameter("recipientAccount");
@@ -49,10 +62,13 @@ public class TransactionServlet extends HttpServlet {
         String location = request.getParameter("location");
         String deviceFingerprint = request.getParameter("deviceFingerprint");
 
-        // Derive IP
+        // Derive client IP safely
         String clientIp = request.getHeader("X-Forwarded-For");
-        if (clientIp == null || clientIp.isEmpty() || "unknown".equalsIgnoreCase(clientIp)) {
+        if (clientIp == null || clientIp.trim().isEmpty() || "unknown".equalsIgnoreCase(clientIp.trim())) {
             clientIp = request.getRemoteAddr();
+        } else {
+            int comma = clientIp.indexOf(',');
+            clientIp = (comma > 0 ? clientIp.substring(0, comma) : clientIp).trim();
         }
 
         try {
@@ -72,7 +88,8 @@ public class TransactionServlet extends HttpServlet {
                 location = "Online / Mobile App";
             }
             if (deviceFingerprint == null || deviceFingerprint.trim().isEmpty()) {
-                deviceFingerprint = "web-client-" + request.getHeader("User-Agent").hashCode();
+                String ua = request.getHeader("User-Agent");
+                deviceFingerprint = "web-client-" + (ua != null ? ua.hashCode() : 0);
             }
 
             Transaction tx = new Transaction(
@@ -88,6 +105,7 @@ public class TransactionServlet extends HttpServlet {
 
             // Execute transaction pipeline
             TransactionService.TransactionProcessResult result = transactionService.processTransaction(tx, currentUser);
+            session.setAttribute("currentUser", currentUser);
 
             request.setAttribute("result", result);
             request.setAttribute("transaction", result.getTransaction());
@@ -105,7 +123,8 @@ public class TransactionServlet extends HttpServlet {
             request.setAttribute("location", location);
             request.getRequestDispatcher("/views/transaction_submit.jsp").forward(request, response);
         } catch (Exception e) {
-            request.setAttribute("errorMessage", "Processing failed: " + e.getMessage());
+            LOGGER.log(Level.SEVERE, "Transaction processing failed", e);
+            request.setAttribute("errorMessage", "Transaction could not be completed. Please try again.");
             request.getRequestDispatcher("/views/transaction_submit.jsp").forward(request, response);
         }
     }

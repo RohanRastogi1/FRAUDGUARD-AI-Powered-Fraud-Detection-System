@@ -283,10 +283,15 @@
         // Delay initial draw to ensure full DOM/Layout is ready
         setTimeout(renderLines, 100);
         
-        // Redraw on window resize
+        // Redraw on window resize (rAF-coalesced for high-refresh displays)
+        let resizeRaf = 0;
         window.addEventListener('resize', () => {
-            requestAnimationFrame(renderLines);
-        });
+            if (resizeRaf) cancelAnimationFrame(resizeRaf);
+            resizeRaf = requestAnimationFrame(() => {
+                resizeRaf = 0;
+                renderLines();
+            });
+        }, { passive: true });
     });
 </script>
 

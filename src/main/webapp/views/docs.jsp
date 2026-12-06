@@ -127,30 +127,33 @@ $CATALINA_HOME\bin\catalina.bat run   # Windows</code></pre>
                 </div>
             </div>
 
-            <h3>Default System Credentials (Testing)</h3>
+            <h3>Role-Based Access Control (RBAC) Matrix</h3>
+            <p>
+                Access credentials are hashed with PBKDF2-HMAC-SHA256 and provisioned exclusively by system administrators; predictable demo accounts are disabled in production.
+            </p>
             <div class="table-container">
                 <table class="data-table responsive-card-table">
                     <thead>
-                        <tr><th>Role</th><th>Username</th><th>Password</th><th>Privileges</th></tr>
+                        <tr><th>Role</th><th>Portal Scope</th><th>Authentication &amp; Session Controls</th><th>Privileges</th></tr>
                     </thead>
                     <tbody>
                         <tr>
                             <td data-label="Role"><span class="badge badge-danger">ADMIN</span></td>
-                            <td data-label="Username"><code>admin</code></td>
-                            <td data-label="Password"><code>Admin@123</code></td>
-                            <td data-label="Privileges">Full Executive Dashboard, User Accounts, Rule Configuration</td>
+                            <td data-label="Portal Scope"><code>/admin/*</code></td>
+                            <td data-label="Controls">PBKDF2 + CSRF Token + HttpOnly/Secure Cookie</td>
+                            <td data-label="Privileges">Executive Dashboard, User Status Management, Transaction Monitor, Audit Logs</td>
                         </tr>
                         <tr>
                             <td data-label="Role"><span class="badge badge-info">ANALYST</span></td>
-                            <td data-label="Username"><code>analyst</code></td>
-                            <td data-label="Password"><code>Analyst@123</code></td>
+                            <td data-label="Portal Scope"><code>/admin/alerts</code>, <code>/admin/transactions</code></td>
+                            <td data-label="Controls">PBKDF2 + CSRF Token + HttpOnly/Secure Cookie</td>
                             <td data-label="Privileges">Transaction Monitor, Fraud Alerts Triage, Incident Notes</td>
                         </tr>
                         <tr>
                             <td data-label="Role"><span class="badge badge-success">CUSTOMER</span></td>
-                            <td data-label="Username"><code>user</code></td>
-                            <td data-label="Password"><code>User@123</code></td>
-                            <td data-label="Privileges">Send Funds, Wallet Balance, Personal History, Alert Feedback</td>
+                            <td data-label="Portal Scope"><code>/dashboard</code>, <code>/transaction/new</code></td>
+                            <td data-label="Controls">PBKDF2 + CSRF Token + HttpOnly/Secure Cookie</td>
+                            <td data-label="Privileges">Send Funds, Wallet Balance, Personal History, Security Alerts</td>
                         </tr>
                     </tbody>
                 </table>

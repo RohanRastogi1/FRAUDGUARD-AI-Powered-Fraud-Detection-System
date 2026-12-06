@@ -24,8 +24,15 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -309,5 +316,83 @@ public class JdbcDaoTest {
 
         // Verify no orphaned transaction was committed
         assertEquals(0, transactionDAO.countTotalTransactions());
+    }
+
+    @Test
+    @DisplayName("Atomic transfer uses DB row balance rather than stale in-memory User object")
+    void testAtomicTransferIgnoresStaleInMemoryBalance() throws Exception {
+        User sender = userDAO.create(new User("stale_sender", "h", "stale@t.com", "Stale Sender", Role.CUSTOMER));
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            userDAO.updateBalance(sender.getId(), new BigDecimal("100.00"), conn);
+        }
+
+        // Stale in-memory object claims 50,000.00 while DB holds only 100.00
+        sender.setBalance(new BigDecimal("50000.00"));
+        Transaction tx = new Transaction(sender.getId(), new BigDecimal("500.00"), "ACC-EXT", "External", TransactionType.TRANSFER, "IN", "1.1.1.1", "dev-1");
+        tx.setStatus(TransactionStatus.APPROVED);
+
+        TransactionDAO.AtomicTransferResult result = transactionDAO.executeAtomicTransfer(tx, sender, null, null, null);
+        assertFalse(result.isSuccess());
+        assertEquals("Insufficient funds in account.", result.getMessage());
+
+        User reloaded = userDAO.findById(sender.getId()).orElseThrow();
+        assertEquals(0, new BigDecimal("100.00").compareTo(reloaded.getBalance()));
+        assertEquals(0, transactionDAO.countTotalTransactions());
+    }
+
+    @Test
+    @DisplayName("Concurrent transfers cannot overspend or overwrite balances")
+    void testConcurrentTransfersPreventOverspending() throws Exception {
+        User sender = userDAO.create(new User("conc_sender", "h", "cs@t.com", "Concurrent Sender", Role.CUSTOMER));
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            userDAO.updateBalance(sender.getId(), new BigDecimal("1000.00"), conn);
+        }
+        User recipient = userDAO.create(new User("conc_recip", "h", "cr@t.com", "Concurrent Recip", Role.CUSTOMER));
+        try (Connection conn = DatabaseConnection.getConnection()) {
+            userDAO.updateBalance(recipient.getId(), BigDecimal.ZERO, conn);
+        }
+
+        int threads = 4;
+        ExecutorService pool = Executors.newFixedThreadPool(threads);
+        CountDownLatch ready = new CountDownLatch(threads);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Callable<Boolean>> tasks = new ArrayList<>();
+
+        for (int i = 0; i < threads; i++) {
+            final int idx = i;
+            tasks.add(() -> {
+                // Intentionally give each worker a stale User snapshot claiming full 1000.00
+                User staleSender = new User(sender.getId(), sender.getUsername(), "h", sender.getEmail(), sender.getFullName(), Role.CUSTOMER, UserStatus.ACTIVE, new BigDecimal("1000.00"), null, null);
+                Transaction tx = new Transaction(sender.getId(), new BigDecimal("600.00"), recipient.getUsername(), recipient.getFullName(), TransactionType.TRANSFER, "IN", "1.1.1.1", "dev-" + idx);
+                tx.setStatus(TransactionStatus.APPROVED);
+
+                ready.countDown();
+                start.await(5, TimeUnit.SECONDS);
+                TransactionDAO.AtomicTransferResult res = transactionDAO.executeAtomicTransfer(tx, staleSender, recipient.getId(), null, null);
+                return res.isSuccess();
+            });
+        }
+
+        List<Future<Boolean>> futures = new ArrayList<>();
+        for (Callable<Boolean> task : tasks) {
+            futures.add(pool.submit(task));
+        }
+        assertTrue(ready.await(5, TimeUnit.SECONDS));
+        start.countDown();
+
+        int successes = 0;
+        for (Future<Boolean> f : futures) {
+            if (Boolean.TRUE.equals(f.get(10, TimeUnit.SECONDS))) {
+                successes++;
+            }
+        }
+        pool.shutdownNow();
+
+        assertEquals(1, successes, "Only one 600.00 transfer should succeed out of 1000.00 balance");
+        User finalSender = userDAO.findById(sender.getId()).orElseThrow();
+        User finalRecipient = userDAO.findById(recipient.getId()).orElseThrow();
+        assertEquals(0, new BigDecimal("400.00").compareTo(finalSender.getBalance()));
+        assertEquals(0, new BigDecimal("600.00").compareTo(finalRecipient.getBalance()));
+        assertEquals(1, transactionDAO.countTotalTransactions());
     }
 }

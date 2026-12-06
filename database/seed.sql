@@ -1,6 +1,8 @@
 -- ============================================================
 -- FRAUDGUARD: AI-Powered Fraud Detection System
--- Production Initial Seed Data (Indian Rupee / Live Telemetry)
+-- NON-PRODUCTION SAMPLE SEED TEMPLATE (DO NOT USE IN PRODUCTION)
+-- Generate real PBKDF2WithHmacSHA256 hashes via SecurityUtil.hashPassword(...)
+-- and replace placeholders before importing into any local database.
 -- ============================================================
 
 USE fraudguard_db;
@@ -14,22 +16,18 @@ TRUNCATE TABLE users;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ------------------------------------------------------------
--- 1. SEED SYSTEM & DEMO USERS (INR Balances)
--- Passwords:
--- superadmin, admin / Admin@123
--- analyst / Analyst@123
--- john_doe, jane_smith, bob_taylor / Customer@123
+-- 1. SAMPLE ACCOUNTS (Replace password hashes with PBKDF2WithHmacSHA256 values)
 -- ------------------------------------------------------------
 INSERT INTO users (id, username, password_hash, email, full_name, role, status, balance, created_at)
 VALUES
-(1, 'admin', 'fg_salt_2026$lML0jFQ4sxiZuEX+1XvhD7v/IcbANyCsPazOFN4sq7Q=', 'admin@fraudguard.local', 'TeamRootOps Admin', 'ADMIN', 'ACTIVE', 0.00, NOW()),
-(2, 'analyst', 'fg_salt_2026$Qz407HNlbKg1qqRlg8iPixcRzhI9L+QngCCpyYM4NaI=', 'analyst@fraudguard.local', 'Sarah Connor', 'ANALYST', 'ACTIVE', 0.00, NOW()),
-(3, 'john_doe', 'fg_salt_2026$UZ8WCuNPDCV7P3WGTjTUxpRsdT7iRnkvojDsu5DHOcs=', 'john.doe@example.com', 'Johnathan Doe', 'CUSTOMER', 'ACTIVE', 250000.00, NOW()),
-(4, 'jane_smith', 'fg_salt_2026$UZ8WCuNPDCV7P3WGTjTUxpRsdT7iRnkvojDsu5DHOcs=', 'jane.smith@example.com', 'Jane Smith', 'CUSTOMER', 'ACTIVE', 185400.00, NOW()),
-(5, 'superadmin', 'fg_salt_2026$lML0jFQ4sxiZuEX+1XvhD7v/IcbANyCsPazOFN4sq7Q=', 'superadmin@fraudguard.local', 'TeamRootOps', 'ADMIN', 'ACTIVE', 500000.00, NOW()),
-(6, 'anant_kumar', 'fg_salt_2026$UZ8WCuNPDCV7P3WGTjTUxpRsdT7iRnkvojDsu5DHOcs=', 'anant@fraudguard.local', 'Anant Kumar', 'CUSTOMER', 'ACTIVE', 325000.00, NOW()),
-(7, 'kumar_arya', 'fg_salt_2026$UZ8WCuNPDCV7P3WGTjTUxpRsdT7iRnkvojDsu5DHOcs=', 'kumar@fraudguard.local', 'Kumar Arya', 'CUSTOMER', 'ACTIVE', 210000.00, NOW()),
-(8, 'rohan_tevatia', 'fg_salt_2026$UZ8WCuNPDCV7P3WGTjTUxpRsdT7iRnkvojDsu5DHOcs=', 'rohan.tevatia@fraudguard.local', 'Rohan Tevatia', 'CUSTOMER', 'ACTIVE', 480000.00, NOW());
+(1, 'admin', 'REPLACE_WITH_PBKDF2_SHA256_HASH', 'admin@fraudguard.local', 'TeamRootOps Admin', 'ADMIN', 'ACTIVE', 0.00, NOW()),
+(2, 'analyst', 'REPLACE_WITH_PBKDF2_SHA256_HASH', 'analyst@fraudguard.local', 'Sarah Connor', 'ANALYST', 'ACTIVE', 0.00, NOW()),
+(3, 'john_doe', 'REPLACE_WITH_PBKDF2_SHA256_HASH', 'john.doe@example.com', 'Johnathan Doe', 'CUSTOMER', 'ACTIVE', 250000.00, NOW()),
+(4, 'jane_smith', 'REPLACE_WITH_PBKDF2_SHA256_HASH', 'jane.smith@example.com', 'Jane Smith', 'CUSTOMER', 'ACTIVE', 185400.00, NOW()),
+(5, 'superadmin', 'REPLACE_WITH_PBKDF2_SHA256_HASH', 'superadmin@fraudguard.local', 'TeamRootOps', 'ADMIN', 'ACTIVE', 500000.00, NOW()),
+(6, 'anant_kumar', 'REPLACE_WITH_PBKDF2_SHA256_HASH', 'anant@fraudguard.local', 'Anant Kumar', 'CUSTOMER', 'ACTIVE', 325000.00, NOW()),
+(7, 'kumar_arya', 'REPLACE_WITH_PBKDF2_SHA256_HASH', 'kumar@fraudguard.local', 'Kumar Arya', 'CUSTOMER', 'ACTIVE', 210000.00, NOW()),
+(8, 'rohan_tevatia', 'REPLACE_WITH_PBKDF2_SHA256_HASH', 'rohan.tevatia@fraudguard.local', 'Rohan Tevatia', 'CUSTOMER', 'ACTIVE', 480000.00, NOW());
 
 -- ------------------------------------------------------------
 -- 2. SEED REAL-TIME INDIAN TRANSACTIONS (INR)

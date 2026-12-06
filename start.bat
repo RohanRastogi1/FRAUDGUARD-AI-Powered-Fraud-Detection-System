@@ -119,11 +119,11 @@ echo     - Admin Dashboard:  http://localhost:8080/fraudguard/admin/dashboard
 echo     - Alerts Triage:    http://localhost:8080/fraudguard/admin/alerts
 echo     - Transactions:     http://localhost:8080/fraudguard/admin/transactions
 echo.
-echo   Demo Login Accounts:
-echo     - Super Admin:      superadmin  /  Admin@123
-echo     - Operations Admin: admin       /  Admin@123
-echo     - Security Analyst: analyst     /  Analyst@123
-echo     - Customer:         john_doe    /  Customer@123
+echo   Security and Environment Notes:
+echo     - Default mode runs fail-closed against MySQL [APP_ENV=production].
+echo     - Predictable demo credentials are disabled in production.
+echo     - For local non-production H2 demo mode, set APP_ENV=development,
+echo       DB_ALLOW_FALLBACK=true, DEMO_MODE=true, and SECURE_COOKIES=false.
 echo.
 echo   To stop the server at any time, double-click: stop.bat
 echo ============================================================

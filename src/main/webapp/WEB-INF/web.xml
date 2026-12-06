@@ -10,8 +10,9 @@
     <session-config>
         <session-timeout>30</session-timeout>
         <cookie-config>
+            <name>JSESSIONID</name>
             <http-only>true</http-only>
-            <secure>false</secure>
+            <secure>true</secure>
         </cookie-config>
         <tracking-mode>COOKIE</tracking-mode>
     </session-config>

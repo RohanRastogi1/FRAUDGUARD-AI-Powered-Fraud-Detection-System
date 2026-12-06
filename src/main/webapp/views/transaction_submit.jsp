@@ -1,5 +1,7 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
 <%@ page import="com.fraudguard.model.User" %>
+<%@ page import="com.fraudguard.util.CsrfUtil" %>
+<%@ page import="com.fraudguard.util.SecurityUtil" %>
 <%
     request.setAttribute("pageTitle", "Initiate Financial Transfer");
     User user = (User) session.getAttribute("currentUser");
@@ -27,11 +29,12 @@
             <div class="card transfer-card">
                 <% if (errorMsg != null) { %>
                     <div class="alert-box alert-danger">
-                        <span><%= errorMsg %></span>
+                        <span><%= SecurityUtil.sanitize(errorMsg) %></span>
                     </div>
                 <% } %>
 
                 <form action="<%= cp %>/transaction/new" method="post" id="transfer-form" class="transfer-form">
+                    <%= CsrfUtil.hiddenInput(request) %>
                     <div class="form-row-grid">
                         <div class="form-group">
                             <label class="form-label" for="amount">Transfer Amount (₹ INR) *</label>

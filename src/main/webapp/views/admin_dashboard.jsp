@@ -4,6 +4,8 @@
 <%@ page import="com.fraudguard.model.Transaction" %>
 <%@ page import="com.fraudguard.model.FraudAlert" %>
 <%@ page import="com.fraudguard.model.AuditLog" %>
+<%@ page import="com.fraudguard.util.AppConfig" %>
+<%@ page import="com.fraudguard.util.CsrfUtil" %>
 <%@ page import="java.util.List" %>
 <%@ page import="java.time.format.DateTimeFormatter" %>
 <%
@@ -51,6 +53,10 @@
 <% } else if ("action_disabled_demo".equals(msg)) { %>
     <div class="alert-box alert-warning">
         <span>Account suspension and blocking actions are disabled for live demonstration stability.</span>
+    </div>
+<% } else if ("action_error".equals(msg)) { %>
+    <div class="alert-box alert-danger">
+        <span>Unable to update user status. Please verify the request and try again.</span>
     </div>
 <% } %>
 
@@ -528,11 +534,35 @@
                                 <td>
                                     <% if (!u.isAdmin()) { %>
                                         <div style="display: inline-flex; gap: 0.35rem; align-items: center;">
-                                            <% if (u.getStatus().name().equals("ACTIVE")) { %>
-                                                <button type="button" class="btn btn-secondary btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Account suspension disabled for demo mode">Suspend</button>
-                                                <button type="button" class="btn btn-danger btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Account blocking disabled for demo mode">Block</button>
+                                            <% if (AppConfig.isDemoMode()) { %>
+                                                <% if (u.getStatus().name().equals("ACTIVE")) { %>
+                                                    <button type="button" class="btn btn-secondary btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Account suspension disabled for demo mode">Suspend</button>
+                                                    <button type="button" class="btn btn-danger btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Account blocking disabled for demo mode">Block</button>
+                                                <% } else { %>
+                                                    <button type="button" class="btn btn-primary btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Reactivation disabled for demo mode">Reactivate</button>
+                                                <% } %>
                                             <% } else { %>
-                                                <button type="button" class="btn btn-primary btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Reactivation disabled for demo mode">Reactivate</button>
+                                                <% if (u.getStatus().name().equals("ACTIVE")) { %>
+                                                    <form action="<%= cp %>/admin/user-action" method="post" style="display: inline; margin: 0;">
+                                                        <%= CsrfUtil.hiddenInput(request) %>
+                                                        <input type="hidden" name="userId" value="<%= u.getId() %>">
+                                                        <input type="hidden" name="status" value="SUSPENDED">
+                                                        <button type="submit" class="btn btn-secondary btn-sm">Suspend</button>
+                                                    </form>
+                                                    <form action="<%= cp %>/admin/user-action" method="post" style="display: inline; margin: 0;">
+                                                        <%= CsrfUtil.hiddenInput(request) %>
+                                                        <input type="hidden" name="userId" value="<%= u.getId() %>">
+                                                        <input type="hidden" name="status" value="BLOCKED">
+                                                        <button type="submit" class="btn btn-danger btn-sm">Block</button>
+                                                    </form>
+                                                <% } else { %>
+                                                    <form action="<%= cp %>/admin/user-action" method="post" style="display: inline; margin: 0;">
+                                                        <%= CsrfUtil.hiddenInput(request) %>
+                                                        <input type="hidden" name="userId" value="<%= u.getId() %>">
+                                                        <input type="hidden" name="status" value="ACTIVE">
+                                                        <button type="submit" class="btn btn-primary btn-sm">Reactivate</button>
+                                                    </form>
+                                                <% } %>
                                             <% } %>
                                         </div>
                                     <% } else { %>
@@ -587,11 +617,35 @@
                     <div class="u-card-actions">
                         <% if (!u.isAdmin()) { %>
                             <div class="u-action-btn-group">
-                                <% if (u.getStatus().name().equals("ACTIVE")) { %>
-                                    <button type="button" class="btn btn-secondary btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Account suspension disabled for demo mode">Suspend</button>
-                                    <button type="button" class="btn btn-danger btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Account blocking disabled for demo mode">Block</button>
+                                <% if (AppConfig.isDemoMode()) { %>
+                                    <% if (u.getStatus().name().equals("ACTIVE")) { %>
+                                        <button type="button" class="btn btn-secondary btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Account suspension disabled for demo mode">Suspend</button>
+                                        <button type="button" class="btn btn-danger btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Account blocking disabled for demo mode">Block</button>
+                                    <% } else { %>
+                                        <button type="button" class="btn btn-primary btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Reactivation disabled for demo mode">Reactivate</button>
+                                    <% } %>
                                 <% } else { %>
-                                    <button type="button" class="btn btn-primary btn-sm" disabled style="opacity: 0.55; cursor: not-allowed; pointer-events: none;" title="Reactivation disabled for demo mode">Reactivate</button>
+                                    <% if (u.getStatus().name().equals("ACTIVE")) { %>
+                                        <form action="<%= cp %>/admin/user-action" method="post" style="display: inline; margin: 0;">
+                                            <%= CsrfUtil.hiddenInput(request) %>
+                                            <input type="hidden" name="userId" value="<%= u.getId() %>">
+                                            <input type="hidden" name="status" value="SUSPENDED">
+                                            <button type="submit" class="btn btn-secondary btn-sm">Suspend</button>
+                                        </form>
+                                        <form action="<%= cp %>/admin/user-action" method="post" style="display: inline; margin: 0;">
+                                            <%= CsrfUtil.hiddenInput(request) %>
+                                            <input type="hidden" name="userId" value="<%= u.getId() %>">
+                                            <input type="hidden" name="status" value="BLOCKED">
+                                            <button type="submit" class="btn btn-danger btn-sm">Block</button>
+                                        </form>
+                                    <% } else { %>
+                                        <form action="<%= cp %>/admin/user-action" method="post" style="display: inline; margin: 0;">
+                                            <%= CsrfUtil.hiddenInput(request) %>
+                                            <input type="hidden" name="userId" value="<%= u.getId() %>">
+                                            <input type="hidden" name="status" value="ACTIVE">
+                                            <button type="submit" class="btn btn-primary btn-sm">Reactivate</button>
+                                        </form>
+                                    <% } %>
                                 <% } %>
                             </div>
                         <% } else { %>

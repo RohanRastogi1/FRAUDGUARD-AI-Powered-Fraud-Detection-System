@@ -88,7 +88,7 @@ Stores user credentials, role-based security clearance, account lifecycle states
 |---|---|---|---|
 | `id` | `BIGINT AUTO_INCREMENT` | NO (PK) | Primary surrogate key |
 | `username` | `VARCHAR(50)` | NO (UK) | Unique login handle |
-| `password_hash` | `VARCHAR(255)` | NO | Salted SHA-256 cryptographic hash (`salt$hash`) |
+| `password_hash` | `VARCHAR(255)` | NO | PBKDF2-HMAC-SHA256 cryptographic hash (`pbkdf2_sha256$iterations$salt$hash`) |
 | `email` | `VARCHAR(100)` | NO (UK) | Unique user email address |
 | `full_name` | `VARCHAR(100)` | NO | Legal entity / full cardholder name |
 | `role` | `ENUM('CUSTOMER', 'ANALYST', 'ADMIN')` | NO | RBAC role |

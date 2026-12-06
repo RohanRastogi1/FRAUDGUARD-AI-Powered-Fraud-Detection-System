@@ -39,9 +39,6 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         }
 
         String lookup = username.trim();
-        if ("superadmin@rohanrastogi.in".equalsIgnoreCase(lookup)) {
-            lookup = "superadmin";
-        }
 
         Optional<User> userOpt = userDAO.findByUsername(lookup);
         if (userOpt.isEmpty()) {
@@ -49,7 +46,7 @@ public class AuthenticationServiceImpl implements AuthenticationService {
         }
         if (userOpt.isEmpty()) {
             auditLogDAO.create(new AuditLog(null, username, "LOGIN_FAILED", "USER", null, "Unknown username attempted", ipAddress));
-            throw new AuthenticationException("Invalid username or password. Available test accounts: admin / Admin@123, analyst / Analyst@123, john_doe / Customer@123");
+            throw new AuthenticationException("Invalid username or password.");
         }
 
         User user = userOpt.get();

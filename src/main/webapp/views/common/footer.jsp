@@ -17,6 +17,8 @@
                 </div>
             </div>
             <div class="footer-meta-row">
+                <button type="button" class="footer-team-btn" onclick="openWhatsNewModal()" title="View Recent Improvements & Security Upgrades">What's New</button>
+                <span class="footer-sep">&bull;</span>
                 <a href="<%= request.getContextPath() %>/architecture" class="footer-meta-link">Architecture</a>
                 <span class="footer-sep">&bull;</span>
                 <a href="<%= request.getContextPath() %>/docs" class="footer-meta-link">Documentation</a>
@@ -138,8 +140,18 @@
                 window.requestAnimationFrame(animationStep);
             };
 
-            window.addEventListener('scroll', checkScroll, { passive: true });
-            window.addEventListener('resize', checkScroll, { passive: true });
+            var scrollRafPending = false;
+            function onScrollOrResize() {
+                if (scrollRafPending) return;
+                scrollRafPending = true;
+                window.requestAnimationFrame(function() {
+                    scrollRafPending = false;
+                    checkScroll();
+                });
+            }
+
+            window.addEventListener('scroll', onScrollOrResize, { passive: true });
+            window.addEventListener('resize', onScrollOrResize, { passive: true });
             document.addEventListener('DOMContentLoaded', checkScroll);
             setTimeout(checkScroll, 400);
         })();

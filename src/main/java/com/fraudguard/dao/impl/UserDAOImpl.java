@@ -197,6 +197,55 @@ public class UserDAOImpl implements UserDAO {
     }
 
     @Override
+    public Optional<BigDecimal> findBalanceForUpdate(Long userId, Connection conn) {
+        String sql = "SELECT balance FROM users WHERE id = ? FOR UPDATE";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setLong(1, userId);
+            try (ResultSet rs = stmt.executeQuery()) {
+                if (rs.next()) {
+                    return Optional.ofNullable(rs.getBigDecimal("balance"));
+                }
+            }
+        } catch (SQLException e) {
+            throw new DatabaseException("Error locking balance row for user ID " + userId + ": " + e.getMessage(), e);
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    public boolean debitBalanceIfSufficient(Long userId, BigDecimal amount, Connection conn) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return false;
+        }
+        String sql = "UPDATE users SET balance = balance - ?, updated_at = ? WHERE id = ? AND balance >= ?";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setBigDecimal(1, amount);
+            stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+            stmt.setLong(3, userId);
+            stmt.setBigDecimal(4, amount);
+            return stmt.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new DatabaseException("Error performing conditional debit for user ID " + userId + ": " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public boolean creditBalance(Long userId, BigDecimal amount, Connection conn) {
+        if (amount == null || amount.compareTo(BigDecimal.ZERO) <= 0) {
+            return false;
+        }
+        String sql = "UPDATE users SET balance = balance + ?, updated_at = ? WHERE id = ?";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            stmt.setBigDecimal(1, amount);
+            stmt.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+            stmt.setLong(3, userId);
+            return stmt.executeUpdate() == 1;
+        } catch (SQLException e) {
+            throw new DatabaseException("Error crediting balance for user ID " + userId + ": " + e.getMessage(), e);
+        }
+    }
+
+    @Override
     public boolean updateStatus(Long userId, UserStatus status) {
         String sql = "UPDATE users SET status = ?, updated_at = ? WHERE id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
