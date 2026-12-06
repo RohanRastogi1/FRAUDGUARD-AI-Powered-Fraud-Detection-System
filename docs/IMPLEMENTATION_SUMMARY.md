@@ -14,12 +14,12 @@ It is specifically designed for college/university vivas, code reviews, and arch
 | **Concurrency Pipeline** | `TransactionProcessor` | `ExecutorService`, `Future`, `Callable`, `AtomicLong`, `ThreadFactory` |
 | **In-Memory Cache & Rules** | `TransactionContext`, `BlacklistAccountRule` | Java Collections (`ConcurrentHashMap`, `CopyOnWriteArrayList`, `Set`) |
 | **Exception Hierarchy** | `FraudGuardException`, `InvalidTransactionException`, `DatabaseException` | Checked/Unchecked Exception Handling, Error Codes |
-| **Security Layer** | `SecurityUtil`, `AuthenticationFilter` | Salted SHA-256 Hashing, SecureRandom, XSS Sanitization, RBAC |
+| **Security Layer** | `SecurityUtil`, `CsrfUtil`, `AuthenticationFilter` | `PBKDF2WithHmacSHA256` (120k), Synchronizer CSRF, `SecureRandom`, XSS Sanitization, RBAC |
 | **Persistence (JDBC/DAO)** | `DatabaseConnection`, `UserDAOImpl`, `TransactionDAOImpl`, `FraudAlertDAOImpl` | JDBC, `PreparedStatement`, `ResultSet`, Try-With-Resources |
 | **Transaction Management** | `TransactionDAOImpl.executeAtomicTransfer` | ACID Atomicity: `setAutoCommit(false)`, `commit()`, `rollback()` |
 | **Web & Servlets** | `LoginServlet`, `TransactionServlet`, `DashboardServlet`, `AdminDashboardServlet` | Jakarta Servlet 6.0, `HttpServletRequest/Response`, `HttpSession` |
 | **Database Schema** | `database/schema.sql`, `database/seed.sql` | Relational 3NF, Foreign Keys, B-Tree Indexes, InnoDB Engine |
-| **Automated Testing** | 36 unit/integration tests across 5 suites | JUnit 5 Jupiter, H2 In-Memory DB, Multi-Threaded Stress Tests |
+| **Automated Testing** | 47 unit/integration tests across 7 suites | JUnit 5 Jupiter, H2 In-Memory DB, Security Hardening & Concurrency Tests |
 
 ---
 
@@ -122,9 +122,9 @@ It is specifically designed for college/university vivas, code reviews, and arch
 - Proper HTTP method semantics (`doGet` for retrieval and page rendering; `doPost` for state-modifying actions).
 
 ### 4.2 Session Management & Security
-- `HttpSession` tracking with 30-minute inactivity timeout configured in `WEB-INF/web.xml`.
-- **Session Fixation Defense**: Old session is explicitly invalidated upon authentication and a clean new session is generated (`LoginServlet.java`).
-- `currentUser` stored in session context and refreshed dynamically on dashboard loads.
+- `HttpSession` tracking with 30-minute inactivity timeout and 8-hour absolute ceiling (`WEB-INF/web.xml` & `AppContextListener.java`), `HttpOnly`/`Secure`/`SameSite=Lax` cookies (`META-INF/context.xml`), and cookie-only tracking.
+- **Session Fixation & CSRF Defense**: Old session is explicitly invalidated upon login, a fresh 256-bit synchronizer `_csrf` token is rotated into the session (`LoginServlet.java`, `CsrfUtil.java`), and unsafe `POST` actions including `/logout` validate `_csrf`.
+- `currentUser` stored in session context and reloaded authoritatively from the database prior to financial transfers.
 
 ### 4.3 Authentication & Role-Based Access Control (RBAC)
 - `AuthenticationFilter` intercepts all incoming requests:

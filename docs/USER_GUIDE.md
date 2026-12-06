@@ -23,7 +23,7 @@
 
 **FraudGuard** is an enterprise-grade financial intelligence and automated risk-scoring system designed to safeguard digital payment rails against emerging cyber fraud vectors in real time.
 
-Built using **Jakarta Servlet 6.0**, **Core Java 25**, **JDBC**, **MySQL 8.0**, and **Vanilla CSS**, FraudGuard delivers millisecond-level behavioral anomaly detection, ACID transactional integrity, and transparent explainability without third-party web framework dependencies.
+Built using **Jakarta Servlet 6.0**, **Core Java 21**, **JDBC**, **MySQL 8.0**, and **Vanilla CSS**, FraudGuard delivers millisecond-level behavioral anomaly detection, ACID transactional integrity, and transparent explainability without third-party web framework dependencies.
 
 ---
 
